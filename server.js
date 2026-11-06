@@ -882,7 +882,7 @@ function footer(c) {
         </div>
       </div>
       <div class="foot-bottom">
-        <span>© ${y} by FS Creative</span>
+        <span>© ${y} by FS Creative · Website &amp; Druck: <a href="https://www.fs-creative.at/print">FS Creative Druckshop</a></span>
         <span>VALUERO – ${esc(c.site_tagline)}</span>
         ${i18n.switcherHTML("foot-lang")}
         <a href="/admin" class="foot-admin">Admin</a>
