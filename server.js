@@ -511,10 +511,7 @@ html{-webkit-text-size-adjust:100%}
 @media(min-width:1101px) and (max-width:1380px){.nav-links{gap:18px}.nav-inner{gap:16px}}
 @media(min-width:901px) and (max-width:1100px){.nav-links a:not(.nav-cta) svg{display:none}.nav-links a.nav-cta svg{display:none}}
 @media(min-width:901px) and (max-width:1240px){.nav-inner{gap:12px}.nav-links{gap:14px}.nav-links a{white-space:nowrap;font-size:14px}.nav-links .lang-sw a{padding:5px 8px}.nav-links a.nav-cta{padding:10px 14px;font-size:13.5px}}
-@media(min-width:901px) and (max-width:1000px){.nav-links>a:first-child{display:none}.brand{font-size:21px}.nav-inner{padding:0 18px}}
-/* Mit „Hochmontafon“ im Menü: auf mittleren Breiten „Über Valuero“ ausblenden (bleibt über „Partner werden“ und Footer erreichbar) */
-@media(min-width:901px) and (max-width:1700px){.nav-links>a[href$="/ueber-uns"]:not(.nav-cta){display:none}}
-/* Kopfzeile + Tab-Leiste bis 900 px (darüber passt die volle Navigation nicht in eine Zeile) */
+@media(min-width:901px) and (max-width:1000px){.nav-links>a:first-child{display:none}.brand{font-size:21px}.nav-inner{padding:0 18px}}/* Kopfzeile + Tab-Leiste bis 900 px (darüber passt die volle Navigation nicht in eine Zeile) */
 @media(max-width:900px){
   .nav-inner{height:58px;padding:0 10px 0 18px}
   .nav-links{display:none}
@@ -991,7 +988,6 @@ function nav(active, c) {
         ${link("/gastronomie", "Gastronomie", "utensils")}
         ${link("/veranstaltungen", "Veranstaltungen", "calendar-days")}
         ${link("/hochmontafon", "Hochmontafon", "mountain-snow")}
-        ${link("/ueber-uns", "Über Valuero", "info")}
         ${i18n.switcherHTML()}
         <a class="nav-cta" href="/ueber-uns#anfrage">${ICONS.icon("handshake", { size: 17, stroke: 2 })}<span>Partner werden</span></a>
       </nav>
