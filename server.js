@@ -3953,7 +3953,7 @@ app.get("/hochmontafon", async (req, res, next) => {
       description: RG.REGION.metaDesc[lang] || RG.REGION.metaDesc.de,
       jsonLd: [RG.regionJsonLd(absUrl(req, "/hochmontafon"), lang), orgJsonLd(req)],
     };
-    res.send(RG.regionPage({ c, lang, esc, icon, layout, seo }));
+    res.send(RG.regionPage({ c, lang, esc, icon, layout, seo, pimg }));
   } catch (e) {
     next(e);
   }
