@@ -2574,7 +2574,7 @@ async function enrich() {
   // values, so admin edits are preserved.
   const accMeta = [
     ["Haus Felder – Garfrescha", "ski,parking,wifi,mountainview,nonsmoking,tv", 6],
-    ["Alt Montafon", "steam,parking,wifi,kitchen,nonsmoking,tv", 4],
+    // Alt Montafon: Ausstattung & Kapazität kommen aus dem eigenen Block unten (Daten der neuen Website), nicht von hier
     ["Landhaus Angelika", "breakfast,pets,parking,family,wifi,mountainview", 5],
     ["Haus Lerch", "parking,wifi,garage,kitchen,nonsmoking,tv", 4],
     ["Chalet Antonhaus", "sauna,steam,wellness,breakfast,parking,wifi", 6],
@@ -2667,7 +2667,7 @@ async function enrich() {
   if (((cvr.rows[0] && cvr.rows[0].value) || "") !== "2") {
     const curate = [
       ["Haus Felder – Garfrescha", "Ski In & Out", "ski,skiroom,parking,wifi,mountainview,nonsmoking,tv,kitchen,balcony"],
-      ["Alt Montafon", "Appartements", "steam,parking,wifi,kitchen,tv,nonsmoking,central,balcony"],
+      ["Alt Montafon", "Hotel-Appartements", "wifi,parking,freeparking,garage,pets,family,kitchen,breakfast,sauna,steam,wellness,central,mountainview,terrace"],
       ["Landhaus Angelika", "Ferienwohnung", "breakfast,pets,parking,family,wifi,mountainview,garden,kitchen,nonsmoking"],
       ["Haus Lerch", "Ferienwohnung", "parking,garage,wifi,kitchen,tv,nonsmoking,skiroom,balcony,washer"],
       ["Chalet Antonhaus", "Chalet", "sauna,steam,wellness,breakfast,parking,wifi,tv,kitchen,mountainview,central,balcony,nonsmoking"],
@@ -2773,6 +2773,49 @@ async function enrich() {
 
   // Valbella: Bewertung (Schnitt Booking.com & Co. ≈ 9,4/10 → 4,7/5), nur wenn noch leer
   await query(`UPDATE accommodations SET rating='4,7/5' WHERE name='Pension Valbella' AND COALESCE(rating,'')=''`);
+
+  // ---- Alt Montafon (Gaschurn): einmalig anlegen, danach im Admin pflegbar ----
+  // Daten von der neuen Website alt-montafon.com; Anfrage/Buchung über die Website (keine API-Anbindung).
+  // Fotos von der neuen Website (Railway-Adresse, bis alt-montafon.com umgestellt ist; gleiche Dateien), in Web-Größe.
+  const amv = await query("SELECT value FROM content WHERE key='altmontafon_v'");
+  if (((amv.rows[0] && amv.rows[0].value) || "") !== "1") {
+    const AM = (f) => `https://web-altmontafon-production.up.railway.app/_next/image?url=${encodeURIComponent("/_next/static/media/" + f)}&w=1200&q=75`;
+    {
+      const gallery = [
+        "alt-montafon-eingang.0itdaiar867bw.jpg", "appartement-schlafzimmer.1tvmq_nur5ibw.jpg", "appartement-schlafzimmer-gold.1j4o2r6g3k_n1.jpg",
+        "appartement-spiegel.2_6-lrnsjz_r0.jpg", "appartement-bad.2kyv0z0mchgxt.jpg", "wellnessbereich.0m1cilruv_omb.jpg", "sauna.1ps_s7egv-9_j.jpg",
+        "massageraum.34k4w95270x9k.jpg", "ruheraum.09znsklmbp5c7.jpg", "alt-montafon-gaschurn.2dvb-bptm3930.jpg", "kaesknoepfle.27e8w2gah1pzm.jpg",
+        "alt-montafon-schild-winter.3qmwmjov5xn-f.jpg", "alt-montafon-sommer.267q07rqvmh21.jpg",
+      ].map(AM).join("\n");
+      // Gibt es den alten Eintrag von der früheren valuero.at-Seite (ohne Foto, geschätzte Ausstattung) noch, wird er einmalig ersetzt
+      const vals = [
+          "Alt Montafon",
+          "Hotel-Appartements im traditionellen Chic mitten in Gaschurn: individuell eingerichtete Ferienwohnungen mit viel Holz, edlen Teppichen, Uhren-Sammlerstücken und Antiquitäten – Hotelleistungen ganz nach Wunsch, vom täglichen Brötchenservice und dem Bio-Frühstückskorb „Alla Mama“ vor der Appartementtür bis zur Zwischenreinigung. Kleiner, feiner Wellnessbereich mit finnischer Sauna, Aromadampfbad und Massagen, dazu das Restaurant „Alt Montafon“ im Haus. Zentrale Lage mit Bushaltestelle vor der Tür, nah am Lift. WLAN, Bettwäsche und Handtücher sowie ein Parkplatz pro Appartement inklusive, Tiefgaragenplatz auf Wunsch. Hunde in einzelnen Appartements auf Anfrage willkommen. Dorfstraße 184 e, 6793 Gaschurn.",
+          "Gaschurn",
+          "Hotel-Appartements",
+          "",
+          "Wellness & Hotelservice",
+          "Sauna, Dampfbad, Massagen, Frühstückskorb, Brötchenservice, Restaurant im Haus, Parkplatz, WLAN",
+          "https://www.alt-montafon.com",
+          AM("alt-montafon-winter.3hzoe32cyl8y7.jpg"),
+          gallery,
+          "wifi,parking,freeparking,garage,pets,family,kitchen,breakfast,sauna,steam,wellness,central,mountainview,terrace",
+          0, // Personen je Appartement nicht veröffentlicht → kein Ausschluss im Gäste-Filter
+      ];
+      const upd = await query(
+        `UPDATE accommodations SET description=$2, location=$3, type=$4, rating=$5, badge=$6, amenities=$7, link=$8, image=$9, gallery=$10, features=$11, max_guests=$12
+          WHERE name=$1`,
+        vals
+      );
+      if (!upd.rowCount)
+        await query(
+          `INSERT INTO accommodations (name, description, location, type, rating, badge, amenities, link, image, gallery, features, max_guests, sort)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,(SELECT COALESCE(MAX(sort),0)+1 FROM accommodations))`,
+          vals
+        );
+    }
+    await query(`INSERT INTO content (key,value) VALUES ('altmontafon_v','1') ON CONFLICT (key) DO UPDATE SET value='1'`);
+  }
 
   // ---- Pizzeria da Pietro (Partenen): einmalig anlegen, danach im Admin pflegbar ----
   const pev = await query("SELECT value FROM content WHERE key='pietro_v'");
