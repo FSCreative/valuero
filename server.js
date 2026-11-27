@@ -512,6 +512,8 @@ html{-webkit-text-size-adjust:100%}
 @media(min-width:901px) and (max-width:1100px){.nav-links a:not(.nav-cta) svg{display:none}.nav-links a.nav-cta svg{display:none}}
 @media(min-width:901px) and (max-width:1240px){.nav-inner{gap:12px}.nav-links{gap:14px}.nav-links a{white-space:nowrap;font-size:14px}.nav-links .lang-sw a{padding:5px 8px}.nav-links a.nav-cta{padding:10px 14px;font-size:13.5px}}
 @media(min-width:901px) and (max-width:1000px){.nav-links>a:first-child{display:none}.brand{font-size:21px}.nav-inner{padding:0 18px}}
+/* Mit „Hochmontafon“ im Menü: auf mittleren Breiten „Über Valuero“ ausblenden (bleibt über „Partner werden“ und Footer erreichbar) */
+@media(min-width:901px) and (max-width:1700px){.nav-links>a[href$="/ueber-uns"]:not(.nav-cta){display:none}}
 /* Kopfzeile + Tab-Leiste bis 900 px (darüber passt die volle Navigation nicht in eine Zeile) */
 @media(max-width:900px){
   .nav-inner{height:58px;padding:0 10px 0 18px}
@@ -988,6 +990,7 @@ function nav(active, c) {
         ${link("/unterkuenfte", "Unterkünfte", "bed-double")}
         ${link("/gastronomie", "Gastronomie", "utensils")}
         ${link("/veranstaltungen", "Veranstaltungen", "calendar-days")}
+        ${link("/hochmontafon", "Hochmontafon", "mountain-snow")}
         ${link("/ueber-uns", "Über Valuero", "info")}
         ${i18n.switcherHTML()}
         <a class="nav-cta" href="/ueber-uns#anfrage">${ICONS.icon("handshake", { size: 17, stroke: 2 })}<span>Partner werden</span></a>
@@ -1031,6 +1034,7 @@ function footer(c) {
           <a href="/unterkuenfte">Unterkünfte</a>
           <a href="/gastronomie">Gastronomie</a>
           <a href="/veranstaltungen">Veranstaltungen</a>
+          <a href="/hochmontafon">Das Hochmontafon</a>
           <a href="/ueber-uns">Über Valuero</a>
         </div>
         <div class="foot-col">
@@ -1850,7 +1854,7 @@ function legalPage(c, title, html, active) {
     </div>
   </section>
   <section class="section" style="padding-top:40px">
-    <div class="container">${i18n.getLang() !== "de" ? '<p class="legal-note">Dieser Text liegt nur auf Deutsch vor und ist in dieser Fassung rechtsverbindlich.</p>' : ""}<div class="rich">${html}</div></div>
+    <div class="container">${i18n.getLang() !== "de" ? '<p class="legal-note">Übersetzung zur Information – rechtsverbindlich ist die deutsche Fassung.</p>' : ""}<div class="rich">${html}</div></div>
   </section>`;
   return layout({ title: title + " | VALUERO", active: active || "", body, content: c, seo: c.__seo });
 }
@@ -2778,8 +2782,9 @@ async function enrich() {
   // Daten von der neuen Website alt-montafon.com; Anfrage/Buchung über die Website (keine API-Anbindung).
   // Fotos von der neuen Website (Railway-Adresse, bis alt-montafon.com umgestellt ist; gleiche Dateien), in Web-Größe.
   // v2: Titelbild war die Mühle Heuriger (gehört nicht dazu) → Haus mit Schild; Logo raus aus der Galerie
+  // v3: Bewertung 4,5/5 = Schnitt der Portale (Booking.com 8,2/10, Google 4,8/5, HolidayCheck 6/6, trivago 8,4/10, CHECK24 8,4/10; Stand 27.11.2026)
   const amv = await query("SELECT value FROM content WHERE key='altmontafon_v'");
-  if (((amv.rows[0] && amv.rows[0].value) || "") !== "2") {
+  if (((amv.rows[0] && amv.rows[0].value) || "") !== "3") {
     const AM = (f) => `https://web-altmontafon-production.up.railway.app/_next/image?url=${encodeURIComponent("/_next/static/media/" + f)}&w=1200&q=75`;
     {
       const gallery = [
@@ -2793,7 +2798,7 @@ async function enrich() {
           "Hotel-Appartements im traditionellen Chic mitten in Gaschurn: individuell eingerichtete Ferienwohnungen mit viel Holz, edlen Teppichen, Uhren-Sammlerstücken und Antiquitäten – Hotelleistungen ganz nach Wunsch, vom täglichen Brötchenservice und dem Bio-Frühstückskorb „Alla Mama“ vor der Appartementtür bis zur Zwischenreinigung. Kleiner, feiner Wellnessbereich mit finnischer Sauna, Aromadampfbad und Massagen, dazu das Restaurant „Alt Montafon“ im Haus. Zentrale Lage mit Bushaltestelle vor der Tür, nah am Lift. WLAN, Bettwäsche und Handtücher sowie ein Parkplatz pro Appartement inklusive, Tiefgaragenplatz auf Wunsch. Hunde in einzelnen Appartements auf Anfrage willkommen. Dorfstraße 184 e, 6793 Gaschurn.",
           "Gaschurn",
           "Hotel-Appartements",
-          "",
+          "4,5/5",
           "Wellness & Hotelservice",
           "Sauna, Dampfbad, Massagen, Frühstückskorb, Brötchenservice, Restaurant im Haus, Parkplatz, WLAN",
           "https://www.alt-montafon.com",
@@ -2814,7 +2819,15 @@ async function enrich() {
           vals
         );
     }
-    await query(`INSERT INTO content (key,value) VALUES ('altmontafon_v','2') ON CONFLICT (key) DO UPDATE SET value='2'`);
+    await query(`INSERT INTO content (key,value) VALUES ('altmontafon_v','3') ON CONFLICT (key) DO UPDATE SET value='3'`);
+  }
+
+  // ---- Ort korrigieren (einmalig): Garfrescha gehört zu St. Gallenkirch, nicht zu Gaschurn ----
+  const lfv = await query("SELECT value FROM content WHERE key='loc_fix_v'");
+  if (((lfv.rows[0] && lfv.rows[0].value) || "") !== "1") {
+    for (const name of ["Haus Felder – Garfrescha", "Haus zur Kapelle"])
+      await query(`UPDATE accommodations SET location='St. Gallenkirch' WHERE name=$1`, [name]);
+    await query(`INSERT INTO content (key,value) VALUES ('loc_fix_v','1') ON CONFLICT (key) DO UPDATE SET value='1'`);
   }
 
   // ---- Doppelte Häuser zusammenführen (einmalig): Der Partner-Abgleich hatte „Antonhaus“ neu angelegt, obwohl es
@@ -2879,10 +2892,19 @@ async function enrich() {
   await query(`UPDATE gastro SET link='https://www.kochdu.at/pizzeria-da-pietro' WHERE name='Pizzeria da Pietro' AND link='https://pizzeria-da-pietro.at'`);
 
   // Da Pietro: Symbolbild (Pizza, CC0 / Wikimedia Commons "Pizza 14.jpg"), nur wenn noch kein Bild gesetzt ist
-  await query(`UPDATE gastro SET image=$1 WHERE name='Pizzeria da Pietro' AND COALESCE(image,'')=''`, ["https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d0/Pizza_14.jpg/1280px-Pizza_14.jpg"]);
+  // Neu: appetitlichere Margherita (Unsplash-Lizenz) statt „Pizza 14“ – nur, solange kein eigenes Bild im Admin gesetzt ist
   await query(
-    `UPDATE content SET value = REPLACE(value, 'Restliche Grafiken:', 'Pizza-Symbolbild (Pizzeria da Pietro): „Pizza 14“, Wikimedia Commons, CC0 (Public Domain). Restliche Grafiken:')
-      WHERE key='impressum_html' AND value LIKE '%Restliche Grafiken:%' AND value NOT LIKE '%Pizza 14%'`
+    `UPDATE gastro SET image=$1 WHERE name='Pizzeria da Pietro' AND (COALESCE(image,'')='' OR image LIKE '%Pizza_14.jpg%')`,
+    ["https://images.unsplash.com/photo-1574071318508-1cdbab80d002?w=1200&q=80&fit=crop&fm=jpg"]
+  );
+  // Bildnachweis im Impressum: Pizza-Bild jetzt von Unsplash (statt „Pizza 14“, Wikimedia Commons)
+  await query(
+    `UPDATE content SET value = REPLACE(value, 'Pizza-Symbolbild (Pizzeria da Pietro): „Pizza 14“, Wikimedia Commons, CC0 (Public Domain).', 'Pizza-Symbolbild (Pizzeria da Pietro): Unsplash (unsplash.com), Unsplash-Lizenz.')
+      WHERE key='impressum_html' AND value LIKE '%Pizza 14%'`
+  );
+  await query(
+    `UPDATE content SET value = REPLACE(value, 'Restliche Grafiken:', 'Pizza-Symbolbild (Pizzeria da Pietro): Unsplash (unsplash.com), Unsplash-Lizenz. Restliche Grafiken:')
+      WHERE key='impressum_html' AND value LIKE '%Restliche Grafiken:%' AND value NOT LIKE '%Pizza-Symbolbild%'`
   );
 
   // ---- AGB & Datenschutz (Platzhalter ersetzen) ----
@@ -3311,7 +3333,7 @@ const SEO_LOCATIONS = [
   { slug: "gaschurn", name: "Gaschurn", where: "in Gaschurn", loc: "Gaschurn" },
   { slug: "st-gallenkirch", name: "St. Gallenkirch", where: "in St. Gallenkirch", loc: "St. Gallenkirch" },
   { slug: "partenen", name: "Partenen", where: "in Partenen", loc: "Partenen" },
-  { slug: "garfrescha", name: "Garfrescha", where: "in Garfrescha", loc: "Garfrescha" },
+  { slug: "garfrescha", name: "Garfrescha", where: "in Garfrescha", loc: "Garfrescha", part: true },
 ];
 
 // Wohnungstypen
@@ -3384,7 +3406,10 @@ function accMatchesType(row, t) {
 }
 function locMatches(row, loc) {
   if (!loc.loc) return true;
-  return (row.location || "").toLowerCase().includes(loc.loc.toLowerCase());
+  const l = loc.loc.toLowerCase();
+  if ((row.location || "").toLowerCase().includes(l)) return true;
+  // Ortsteile (z. B. Garfrescha, gehört zu St. Gallenkirch) stehen im Namen oder Text, nicht im Ort
+  return !!loc.part && `${row.name || ""} ${row.description || ""}`.toLowerCase().includes(l);
 }
 function accCapacity(row) {
   return row.max_guests || 0;
@@ -3921,6 +3946,23 @@ app.post("/veranstaltungen/einreichen", async (req, res, next) => {
   }
 });
 
+// Region: Das Hochmontafon (Partenen bis St. Gallenkirch)
+app.get("/hochmontafon", async (req, res, next) => {
+  try {
+    const c = await db.getAllContent();
+    const RG = require("./region.js");
+    const lang = i18n.getLang();
+    const seo = {
+      canonical: absUrl(req, "/hochmontafon"),
+      description: RG.REGION.metaDesc[lang] || RG.REGION.metaDesc.de,
+      jsonLd: [RG.regionJsonLd(absUrl(req, "/hochmontafon"), lang), orgJsonLd(req)],
+    };
+    res.send(RG.regionPage({ c, lang, esc, icon, layout, seo }));
+  } catch (e) {
+    next(e);
+  }
+});
+
 app.get("/ueber-uns", async (req, res, next) => {
   try {
     const c = await db.getAllContent();
@@ -4350,6 +4392,7 @@ app.get("/sitemap.xml", async (req, res, next) => {
     add("/unterkuenfte", "0.9", "daily");
     add("/gastronomie", "0.7", "weekly");
     add("/veranstaltungen", "0.7", "weekly");
+    add("/hochmontafon", "0.8", "monthly");
     add("/ueber-uns", "0.5", "monthly");
     ["/impressum", "/datenschutz", "/agb"].forEach((p) => add(p, "0.2", "yearly"));
     const accs = (await db.query("SELECT * FROM accommodations ORDER BY sort, id")).rows;
