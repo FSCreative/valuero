@@ -2777,15 +2777,15 @@ async function enrich() {
   // ---- Alt Montafon (Gaschurn): einmalig anlegen, danach im Admin pflegbar ----
   // Daten von der neuen Website alt-montafon.com; Anfrage/Buchung über die Website (keine API-Anbindung).
   // Fotos von der neuen Website (Railway-Adresse, bis alt-montafon.com umgestellt ist; gleiche Dateien), in Web-Größe.
+  // v2: Titelbild war die Mühle Heuriger (gehört nicht dazu) → Haus mit Schild; Logo raus aus der Galerie
   const amv = await query("SELECT value FROM content WHERE key='altmontafon_v'");
-  if (((amv.rows[0] && amv.rows[0].value) || "") !== "1") {
+  if (((amv.rows[0] && amv.rows[0].value) || "") !== "2") {
     const AM = (f) => `https://web-altmontafon-production.up.railway.app/_next/image?url=${encodeURIComponent("/_next/static/media/" + f)}&w=1200&q=75`;
     {
       const gallery = [
         "alt-montafon-eingang.0itdaiar867bw.jpg", "appartement-schlafzimmer.1tvmq_nur5ibw.jpg", "appartement-schlafzimmer-gold.1j4o2r6g3k_n1.jpg",
         "appartement-spiegel.2_6-lrnsjz_r0.jpg", "appartement-bad.2kyv0z0mchgxt.jpg", "wellnessbereich.0m1cilruv_omb.jpg", "sauna.1ps_s7egv-9_j.jpg",
-        "massageraum.34k4w95270x9k.jpg", "ruheraum.09znsklmbp5c7.jpg", "alt-montafon-gaschurn.2dvb-bptm3930.jpg", "kaesknoepfle.27e8w2gah1pzm.jpg",
-        "alt-montafon-schild-winter.3qmwmjov5xn-f.jpg", "alt-montafon-sommer.267q07rqvmh21.jpg",
+        "massageraum.34k4w95270x9k.jpg", "ruheraum.09znsklmbp5c7.jpg", "kaesknoepfle.27e8w2gah1pzm.jpg", "alt-montafon-sommer.267q07rqvmh21.jpg",
       ].map(AM).join("\n");
       // Gibt es den alten Eintrag von der früheren valuero.at-Seite (ohne Foto, geschätzte Ausstattung) noch, wird er einmalig ersetzt
       const vals = [
@@ -2797,7 +2797,7 @@ async function enrich() {
           "Wellness & Hotelservice",
           "Sauna, Dampfbad, Massagen, Frühstückskorb, Brötchenservice, Restaurant im Haus, Parkplatz, WLAN",
           "https://www.alt-montafon.com",
-          AM("alt-montafon-winter.3hzoe32cyl8y7.jpg"),
+          AM("alt-montafon-schild-winter.3qmwmjov5xn-f.jpg"),
           gallery,
           "wifi,parking,freeparking,garage,pets,family,kitchen,breakfast,sauna,steam,wellness,central,mountainview,terrace",
           0, // Personen je Appartement nicht veröffentlicht → kein Ausschluss im Gäste-Filter
@@ -2814,7 +2814,41 @@ async function enrich() {
           vals
         );
     }
-    await query(`INSERT INTO content (key,value) VALUES ('altmontafon_v','1') ON CONFLICT (key) DO UPDATE SET value='1'`);
+    await query(`INSERT INTO content (key,value) VALUES ('altmontafon_v','2') ON CONFLICT (key) DO UPDATE SET value='2'`);
+  }
+
+  // ---- Doppelte Häuser zusammenführen (einmalig): Der Partner-Abgleich hatte „Antonhaus“ neu angelegt, obwohl es
+  // „Chalet Antonhaus“ schon gab (Name nicht exakt gleich). Behalten wird der ältere, gepflegte Eintrag (Adresse bei
+  // Google bekannt, Text); er bekommt Buchung/Preise, Fotos, Ausstattung und Kapazität aus VALUERO Partner.
+  // Der doppelte Eintrag wird gelöscht, seine Adresse leitet per 301 weiter (acc_merged).
+  const dedv = await query("SELECT value FROM content WHERE key='acc_dedupe_v'");
+  if (((dedv.rows[0] && dedv.rows[0].value) || "") !== "1") {
+    const norm = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const close = (a, b) => !!a && !!b && (a === b || (Math.min(a.length, b.length) >= 6 && (a.includes(b) || b.includes(a))));
+    const rows = (await query("SELECT * FROM accommodations ORDER BY id")).rows;
+    const mm = await query("SELECT value FROM content WHERE key='acc_merged'");
+    let merged = {};
+    try {
+      merged = JSON.parse((mm.rows[0] && mm.rows[0].value) || "{}");
+    } catch {}
+    for (const dup of rows.filter((r) => r.partner_slug)) {
+      const keep = rows.find((r) => !r.partner_slug && r.id < dup.id && close(norm(r.name), norm(dup.name)));
+      if (!keep) continue;
+      await query("UPDATE accommodations SET partner_slug='' WHERE id=$1", [dup.id]);
+      await query(
+        `UPDATE accommodations SET partner_slug=$2, api_url=$3, api_key=$4, image=$5, gallery=$6, features=$7, max_guests=$8 WHERE id=$1`,
+        [
+          keep.id, dup.partner_slug, dup.api_url || "", dup.api_key || "",
+          dup.image || keep.image || "", dup.gallery || keep.gallery || "", dup.features || keep.features || "",
+          (dup.max_guests || 0) > 0 ? dup.max_guests : keep.max_guests || 0,
+        ]
+      );
+      await query("DELETE FROM accommodations WHERE id=$1", [dup.id]);
+      merged[String(dup.id)] = keep.id;
+      console.log("Doppelter Eintrag zusammengeführt:", dup.name, "→", keep.name);
+    }
+    await query(`INSERT INTO content (key,value) VALUES ('acc_merged',$1) ON CONFLICT (key) DO UPDATE SET value=$1`, [JSON.stringify(merged)]);
+    await query(`INSERT INTO content (key,value) VALUES ('acc_dedupe_v','1') ON CONFLICT (key) DO UPDATE SET value='1'`);
   }
 
   // ---- Pizzeria da Pietro (Partenen): einmalig anlegen, danach im Admin pflegbar ----
@@ -4469,7 +4503,19 @@ app.get("/veranstaltungen/:slug", async (req, res, next) => {
 app.get("/unterkunft/:id/:slug?", async (req, res, next) => {
   try {
     const row = (await db.query("SELECT * FROM accommodations WHERE id=$1", [parseInt(req.params.id, 10) || 0])).rows[0];
-    if (!row) return next();
+    if (!row) {
+      // Zusammengeführte Doppel-Einträge: alte Adresse dauerhaft auf den verbliebenen Eintrag umleiten
+      const mm = (await db.query("SELECT value FROM content WHERE key='acc_merged'")).rows[0];
+      let to = null;
+      try {
+        to = JSON.parse((mm && mm.value) || "{}")[String(parseInt(req.params.id, 10))];
+      } catch {}
+      if (to) {
+        const qi = req.originalUrl.indexOf("?");
+        return res.redirect(301, `/unterkunft/${parseInt(to, 10)}` + (qi > -1 ? req.originalUrl.slice(qi) : ""));
+      }
+      return next();
+    }
     const correct = slugify(row.name);
     if (req.params.slug !== correct) {
       const qi = req.originalUrl.indexOf("?");
@@ -4754,8 +4800,10 @@ async function syncPartnerListings() {
       let ex = (await db.query("SELECT id FROM accommodations WHERE partner_slug=$1", [l.slug])).rows[0];
       if (!ex) {
         // Bereits manuell angelegtes Haus (gleicher Name, noch nicht verknüpft) übernehmen statt doppelt anzulegen.
+        // Auch „Chalet Antonhaus“ ↔ „Antonhaus“: ein Name steckt im anderen (ab 6 Zeichen, sonst zu ungenau)
         const cand = (await db.query("SELECT id, name FROM accommodations WHERE COALESCE(partner_slug,'')=''")).rows;
-        ex = cand.find((r) => norm(r.name) && norm(r.name) === norm(l.name));
+        const close = (a, b) => !!a && !!b && (a === b || (Math.min(a.length, b.length) >= 6 && (a.includes(b) || b.includes(a))));
+        ex = cand.find((r) => close(norm(r.name), norm(l.name)));
         if (ex) {
           await db.query("UPDATE accommodations SET partner_slug=$2 WHERE id=$1", [ex.id, l.slug]);
           console.log("VALUERO Partner: bestehendes Haus verknüpft –", ex.name, "→", l.slug);
