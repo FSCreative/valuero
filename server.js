@@ -1257,9 +1257,31 @@ function listingCard(item, isGastro) {
   const dataType = esc(item.type || "");
   const dataTags = esc((tags.join("|") || "").toLowerCase());
   const titleInner = `${esc(item.name)}`;
-  const title = item.link
+  // Lokale haben eine eigene Seite (Adresse, Öffnungszeiten, Bestellen) – Titel & Bild führen dorthin
+  const own = isGastro && item.id ? gastroHref(item) : "";
+  const title = own
+    ? `<a href="${own}">${titleInner}</a>`
+    : item.link
     ? `<a href="${esc(safeUrl(item.link))}" target="_blank" rel="noopener">${titleInner}</a>`
     : titleInner;
+  if (own) {
+    return `
+  <article class="card reveal" data-loc="${dataLoc}" data-type="${dataType}" data-tags="${dataTags}">
+    <a class="card-img" href="${own}" aria-label="${esc(item.name)}" style="display:block;${imgStyle(item.image, item.name)}">
+      ${item.badge ? `<span class="card-badge">${esc(item.badge)}</span>` : ""}
+    </a>
+    <div class="card-body">
+      <h3>${title}</h3>
+      ${item.rating ? `<div class="rating">${icon("star", { size: 15, fill: true })}${esc(item.rating)}</div>` : ""}
+      <p class="desc">${esc(item.description)}</p>
+      <div class="card-meta">
+        ${item.location ? `<span class="chip">${icon("map-pin", { size: 14 })}${esc(item.location)}</span>` : ""}
+        ${item.type ? `<span class="chip">${esc(item.type)}</span>` : ""}
+      </div>
+      <div class="card-foot"><a class="card-link" href="${own}">Mehr erfahren${icon("arrow-right", { size: 16, stroke: 2 })}</a></div>
+    </div>
+  </article>`;
+  }
   return `
   <article class="card reveal" data-loc="${dataLoc}" data-type="${dataType}" data-tags="${dataTags}">
     <div class="card-img" style="${imgStyle(item.image, item.name)}">
@@ -2157,6 +2179,19 @@ function accBookingFields(it) {
     </script>`;
 }
 
+// Zusatzangaben für Lokale: erscheinen auf der eigenen Lokal-Seite und als Strukturdaten für Google & KI-Suche.
+// Alles optional – was leer bleibt, wird nicht angezeigt.
+function gastroExtraFields(it) {
+  const f = (name, label, ph) => `<div class="fr" style="margin:0"><label>${label}</label><input name="${name}" value="${esc(it[name])}" placeholder="${esc(ph || "")}"></div>`;
+  return `
+      <div class="fr"><label style="font-weight:700">Für Google &amp; KI-Suche (Lokal-Seite)</label><span class="hint">Je vollständiger, desto besser findet man das Lokal bei Google und in ChatGPT &amp; Co. Leere Felder werden nicht angezeigt.</span></div>
+      <div class="fr two">${f("street", "Straße &amp; Hausnummer", "z. B. Dorfstraße 12")}${f("zip", "PLZ", "6793")}</div>
+      <div class="fr two">${f("phone", "Telefon", "+43 5558 …")}${f("order_link", "Online bestellen (Link)", "https://www.kochdu.at/…")}</div>
+      <div class="fr two">${f("menu_link", "Speisekarte (Link)", "https://…")}<div class="fr" style="margin:0"></div></div>
+      <div class="fr"><label>Öffnungszeiten (eine Zeile pro Tag/Zeitraum)</label><textarea name="opening_hours" rows="3" placeholder="Mo–Fr 11:00–22:00&#10;Sa–So 10:00–23:00">${esc(it.opening_hours)}</textarea><span class="hint">Form „Mo–Fr 11:00–22:00“ verwenden, dann versteht Google die Zeiten. Ruhetage einfach weglassen oder als Text („Mi Ruhetag“) eintragen.</span></div>
+      <div class="fr two">${f("lat", "Breitengrad (optional)", "47.0001")}${f("lng", "Längengrad (optional)", "10.0301")}</div>`;
+}
+
 function entryForm(kind, label, it, pendingCount) {
   it = it || {};
   const base = "/admin/" + kind;
@@ -2233,6 +2268,7 @@ function entryForm(kind, label, it, pendingCount) {
         it.link
       )}" placeholder="https://"></div>
       <div class="fr">${fieldImage(it.image)}</div>
+      ${isGastro ? gastroExtraFields(it) : ""}
       ${
         kind === "unterkuenfte"
           ? `<div class="fr"><label>Galerie-Bilder (eine Bild-URL pro Zeile)</label><textarea name="gallery" rows="3" placeholder="https://…&#10;https://…">${esc(
@@ -2498,6 +2534,9 @@ async function init() {
   await query(`ALTER TABLE events ADD COLUMN IF NOT EXISTS event_date DATE`);
   await query(`ALTER TABLE events ADD COLUMN IF NOT EXISTS event_end_date DATE`);
   await query(`ALTER TABLE events ADD COLUMN IF NOT EXISTS gallery TEXT DEFAULT ''`);
+  // ---- Gastro: Angaben für die eigene Lokal-Seite + Strukturdaten (Google/KI) ----
+  for (const col of ["street", "zip", "phone", "opening_hours", "order_link", "menu_link", "lat", "lng"])
+    await query(`ALTER TABLE gastro ADD COLUMN IF NOT EXISTS ${col} TEXT DEFAULT ''`);
   // ---- Rooms per accommodation (each maps to one Beds24 room id) ----
   await query(`
     CREATE TABLE IF NOT EXISTS rooms (
@@ -2533,6 +2572,19 @@ async function init() {
   `);
   await seed();
   await enrich();
+  // Lokal-Angaben, die bekannt sind, einmalig ergänzen (nur solange leer – Änderungen im Admin bleiben erhalten).
+  // Quelle: Restaurant-Daten der Website alt-montafon.com (La Taverna Gaschurn = La Taverna VIII, bestellen über kochdu.at)
+  const gastroFacts = [
+    ["la taverna%", "Kirchdorfstraße 2c", "6793", "+43 5558 20015", "https://www.kochdu.at/la-taverna"],
+    ["alt montafon%", "Dorfstraße 154b", "6793", "+43 5558 8232", ""],
+  ];
+  for (const [like, street, zip, phone, order] of gastroFacts)
+    await query(
+      `UPDATE gastro SET street=$2, zip=$3, phone=CASE WHEN coalesce(phone,'')='' THEN $4 ELSE phone END,
+         order_link=CASE WHEN coalesce(order_link,'')='' THEN $5 ELSE order_link END
+       WHERE lower(name) LIKE $1 AND lower(location) LIKE '%gaschurn%' AND coalesce(street,'')=''`,
+      [like, street, zip, phone, order]
+    );
 }
 
 // Normalize a Wix media URL to a light, consistently-sized card image.
@@ -3288,7 +3340,7 @@ const KIND = {
   gastronomie: {
     table: "gastro",
     label: "Gastronomie",
-    cols: ["name", "description", "location", "type", "rating", "badge", "tags", "link", "image"],
+    cols: ["name", "description", "location", "type", "rating", "badge", "tags", "link", "image", "street", "zip", "phone", "opening_hours", "order_link", "menu_link", "lat", "lng"],
   },
   veranstaltungen: {
     table: "events",
@@ -3383,7 +3435,7 @@ for (const v of SEO_VACATION_TYPES)
     URLAUB_LANDINGS.set(v.slug + "-" + loc.slug, { v, loc });
 const GASTRO_LANDINGS = new Map();
 for (const g of SEO_GASTRO_TYPES)
-  for (const loc of SEO_LOCATIONS.filter((l) => ["montafon", "gaschurn"].includes(l.slug)))
+  for (const loc of SEO_LOCATIONS.filter((l) => ["montafon", "gaschurn", "partenen", "st-gallenkirch"].includes(l.slug)))
     GASTRO_LANDINGS.set(g.slug + "-" + loc.slug, { g, loc });
 const EVENT_TOPIC_MAP = new Map(SEO_EVENT_TOPICS.map((e) => [e.slug, e]));
 
@@ -3441,21 +3493,140 @@ function ratingValue(row) {
   const m = String(row.rating || "").match(/(\d+[.,]?\d*)/);
   return m ? parseFloat(m[1].replace(",", ".")) : null;
 }
-function lodgingJsonLd(req, row) {
-  const rv = ratingValue(row);
+// x = Zusatzdaten der Detailseite: { info (Plattform-Profil), rooms, cap, fromPrice, longDesc }
+function lodgingJsonLd(req, row, x) {
+  x = x || {};
+  const info = x.info || null;
+  const prof = (info && info.profile) || {};
+  const st = (info && info.settings) || {};
+  const feats = parseFeatures(row.features);
   const imgs = [row.image, ...parseGallery(row.gallery)].filter(Boolean);
+  // Adresse vom Gastgeber-Profil nur übernehmen, wenn der Ort passt (Profil = Haus, nicht Firmensitz)
+  const sameTown = prof.city && (!row.location || String(row.location).toLowerCase().includes(String(prof.city).toLowerCase()) || String(prof.city).toLowerCase().includes(String(row.location).toLowerCase()));
+  const units = info && Array.isArray(info.units) ? info.units : [];
+  const LANG_NAME = { de: "Deutsch", en: "Englisch", nl: "Niederländisch", it: "Italienisch", fr: "Französisch" };
+  const web = safeUrl(prof.website) || safeUrl(row.link);
   const o = {
     "@context": "https://schema.org",
     "@type": "LodgingBusiness",
+    "@id": absUrl(req, accHref(row)) + "#unterkunft",
     name: row.name,
-    description: row.description || undefined,
-    url: absUrl(req, `/unterkunft/${row.id}/${slugify(row.name)}`),
+    description: trimDesc(x.longDesc || row.description || "", 600) || undefined,
+    url: absUrl(req, accHref(row)),
     image: imgs.length ? imgs.map((u) => absImg(req, u)).filter(Boolean) : undefined,
-    address: { "@type": "PostalAddress", addressLocality: row.location || BIZ.city, addressRegion: BIZ.region, addressCountry: BIZ.country },
-    amenityFeature: parseFeatures(row.features).map((k) => ({ "@type": "LocationFeatureSpecification", name: FEATURE_LABEL[k], value: true })),
+    address: {
+      "@type": "PostalAddress",
+      streetAddress: (sameTown && prof.street) || undefined,
+      postalCode: (sameTown && prof.zip) || undefined,
+      addressLocality: row.location || BIZ.city,
+      addressRegion: BIZ.region,
+      addressCountry: BIZ.country,
+    },
+    telephone: prof.phone || undefined,
+    sameAs: web && !/valuero\.at/i.test(web) ? [web] : undefined,
+    containedInPlace: { "@type": "TouristDestination", name: "Hochmontafon, Montafon, Vorarlberg" },
+    checkinTime: st.checkInFrom || undefined,
+    checkoutTime: st.checkOutUntil || undefined,
+    petsAllowed: feats.includes("pets") ? true : undefined,
+    availableLanguage: Array.isArray(st.languages) && st.languages.length ? st.languages.map((l) => LANG_NAME[l] || l) : undefined,
+    priceRange: x.fromPrice ? tr(`ab ${eur(x.fromPrice)} pro Nacht`, `from ${eur(x.fromPrice)} per night`, `vanaf ${eur(x.fromPrice)} per nacht`) : undefined,
+    numberOfRooms: units.length === 1 && units[0].bedrooms ? units[0].bedrooms : undefined,
+    amenityFeature: feats.map((k) => ({ "@type": "LocationFeatureSpecification", name: FEATURE_LABEL[k], value: true })),
   };
+  // Wohnungen/Zimmer als eigene Einheiten (Belegung, Größe, Schlafzimmer)
+  const places = units.length
+    ? units.map((u) => ({
+        "@type": "Accommodation",
+        name: u.name || row.name,
+        occupancy: u.maxGuests ? { "@type": "QuantitativeValue", maxValue: u.maxGuests } : undefined,
+        floorSize: u.sizeM2 ? { "@type": "QuantitativeValue", value: Number(u.sizeM2), unitCode: "MTK" } : undefined,
+        numberOfBedrooms: u.bedrooms || undefined,
+        numberOfBathroomsTotal: u.bathrooms || undefined,
+      }))
+    : (x.rooms || []).filter((r) => r.name || r.max_guests).map((r) => ({ "@type": "Accommodation", name: r.name || row.name, occupancy: r.max_guests ? { "@type": "QuantitativeValue", maxValue: r.max_guests } : undefined }));
+  if (places.length) o.containsPlace = places;
+  else if (x.cap) o.containsPlace = [{ "@type": "Accommodation", name: row.name, occupancy: { "@type": "QuantitativeValue", maxValue: x.cap } }];
   // No aggregateRating: the star values are an average of external portals and there is no verifiable review count
   // (an invented ratingCount violates Google's structured-data guidelines).
+  return o;
+}
+
+// ---- Gastro (Lokale) ----
+function gastroHref(row) {
+  return `/lokal/${row.id}/${slugify(row.name)}`;
+}
+const isOrderLink = (u) => /kochdu\.at/i.test(String(u || ""));
+function gastroLinks(row) {
+  const order = row.order_link || (isOrderLink(row.link) ? row.link : "");
+  const web = row.link && !isOrderLink(row.link) ? row.link : "";
+  return { order: safeUrl(order), web: safeUrl(web), menu: safeUrl(row.menu_link) };
+}
+function gastroSchemaType(row) {
+  const type = String(row.type || "").toLowerCase();
+  const all = `${type} ${row.tags || ""}`.toLowerCase();
+  if (/konditorei|bäckerei|baeckerei|patisserie/.test(type)) return "Bakery";
+  if (/bar|pub|kneipe/.test(type)) return "BarOrPub";
+  if (/café|cafe|kaffee/.test(type)) return "CafeOrCoffeeShop";
+  if (/pizzeria|restaurant|gasthaus|wirtshaus|gasthof|pizza|hütte|huette/.test(all)) return "Restaurant";
+  return "FoodEstablishment";
+}
+// „Mo–Fr 11:00–22:00“ → „Mo-Fr 11:00-22:00“ (schema.org); Zeilen, die nicht passen, bleiben nur sichtbarer Text
+const GDAY = { mo: "Mo", di: "Tu", mi: "We", do: "Th", fr: "Fr", sa: "Sa", so: "Su", tu: "Tu", we: "We", th: "Th", su: "Su" };
+function openingHoursSchema(text) {
+  return String(text || "")
+    .split(/\n|;/)
+    .map((l) => l.trim().replace(/[–—]/g, "-").replace(/\s*-\s*/g, "-").replace(/\s*Uhr$/i, ""))
+    .filter(Boolean)
+    .map((l) => {
+      const m = l.match(/^([a-zäöü]{2})\.?(?:-([a-zäöü]{2})\.?)?:?\s+(\d{1,2})[:.](\d{2})-(\d{1,2})[:.](\d{2})$/i);
+      if (!m) return null;
+      const a = GDAY[m[1].toLowerCase()];
+      const b = m[2] ? GDAY[m[2].toLowerCase()] : "";
+      if (!a || (m[2] && !b)) return null;
+      const t = (h, mi) => String(h).padStart(2, "0") + ":" + mi;
+      return `${a}${b ? "-" + b : ""} ${t(m[3], m[4])}-${t(m[5], m[6])}`;
+    })
+    .filter(Boolean);
+}
+function gastroJsonLd(req, row) {
+  const L = gastroLinks(row);
+  const type = gastroSchemaType(row);
+  const lat = parseFloat(String(row.lat || "").replace(",", "."));
+  const lng = parseFloat(String(row.lng || "").replace(",", "."));
+  const hours = openingHoursSchema(row.opening_hours);
+  const isPizza = /pizz/i.test(`${row.type} ${row.tags}`);
+  const o = {
+    "@context": "https://schema.org",
+    "@type": type,
+    "@id": absUrl(req, gastroHref(row)) + "#lokal",
+    name: row.name,
+    description: row.description || undefined,
+    url: absUrl(req, gastroHref(row)),
+    image: row.image ? [absImg(req, row.image)].filter(Boolean) : undefined,
+    address: {
+      "@type": "PostalAddress",
+      streetAddress: row.street || undefined,
+      postalCode: row.zip || undefined,
+      addressLocality: row.location || BIZ.city,
+      addressRegion: BIZ.region,
+      addressCountry: BIZ.country,
+    },
+    geo: Number.isFinite(lat) && Number.isFinite(lng) ? { "@type": "GeoCoordinates", latitude: lat, longitude: lng } : undefined,
+    telephone: row.phone || undefined,
+    openingHours: hours.length ? hours : undefined,
+    servesCuisine: type === "Restaurant" || type === "FoodEstablishment" ? (isPizza ? ["Pizza", "Italienisch"] : undefined) : undefined,
+    hasMenu: L.menu || undefined,
+    sameAs: L.web ? [L.web] : undefined,
+    containedInPlace: { "@type": "TouristDestination", name: "Hochmontafon, Montafon, Vorarlberg" },
+    keywords: row.tags || undefined,
+  };
+  if (L.order)
+    o.potentialAction = {
+      "@type": "OrderAction",
+      target: { "@type": "EntryPoint", urlTemplate: L.order, actionPlatform: ["http://schema.org/DesktopWebPlatform", "http://schema.org/MobileWebPlatform"] },
+      deliveryMethod: ["http://purl.org/goodrelations/v1#DeliveryModePickUp", "http://purl.org/goodrelations/v1#DeliveryModeOwnFleet"],
+    };
+  // Keine aggregateRating – Bewertungen stammen von externen Portalen ohne prüfbare Anzahl (siehe lodgingJsonLd)
   return o;
 }
 function eventJsonLd(req, ev) {
@@ -3480,14 +3651,15 @@ function breadcrumbJsonLd(req, trail) {
     itemListElement: trail.map((t, i) => ({ "@type": "ListItem", position: i + 1, name: t.name, item: absUrl(req, t.href) })),
   };
 }
-function itemListJsonLd(req, rows) {
+function itemListJsonLd(req, rows, hrefFn) {
+  hrefFn = hrefFn || accHref;
   return {
     "@context": "https://schema.org",
     "@type": "ItemList",
     itemListElement: rows.map((row, i) => ({
       "@type": "ListItem",
       position: i + 1,
-      url: absUrl(req, `/unterkunft/${row.id}/${slugify(row.name)}`),
+      url: absUrl(req, hrefFn(row)),
       name: row.name,
     })),
   };
@@ -3583,6 +3755,186 @@ function seoLandingPage(c, opts) {
   });
 }
 
+// Dreisprachige Sätze direkt im Code (für generierte Texte wie FAQ, die das Übersetzungs-Wörterbuch nicht kennt)
+function tr(de, en, nl) {
+  const l = i18n.getLang();
+  return (l === "en" && en) || (l === "nl" && nl) || de;
+}
+const joinList = (arr) => (arr.length > 1 ? arr.slice(0, -1).join(", ") + tr(" und ", " and ", " en ") + arr[arr.length - 1] : arr[0] || "");
+
+// FAQ einer Unterkunft – nur aus echten Angaben (nichts erfinden). Sichtbar auf der Seite + FAQPage für Google/KI.
+function accFaqs(row, x) {
+  const out = [];
+  const n = row.name;
+  const prof = (x.info && x.info.profile) || {};
+  const st = (x.info && x.info.settings) || {};
+  const where = row.location || "Montafon";
+  const sameTown = prof.city && row.location && String(row.location).toLowerCase().includes(String(prof.city).toLowerCase());
+  const addr = sameTown && prof.street ? `${prof.street}, ${prof.zip ? prof.zip + " " : ""}${prof.city}` : "";
+  out.push({
+    q: tr(`Wo liegt ${n}?`, `Where is ${n} located?`, `Waar ligt ${n}?`),
+    a: tr(
+      `${n} liegt in ${where} im Hochmontafon (Montafon, Vorarlberg, Österreich)${addr ? ` – Adresse: ${addr}` : ""}.`,
+      `${n} is located in ${where} in the Hochmontafon (Montafon, Vorarlberg, Austria)${addr ? ` – address: ${addr}` : ""}.`,
+      `${n} ligt in ${where} in het Hochmontafon (Montafon, Vorarlberg, Oostenrijk)${addr ? ` – adres: ${addr}` : ""}.`
+    ),
+  });
+  if (x.cap) {
+    const u = x.units.length === 1 ? x.units[0] : null;
+    const bits = [];
+    if (u && u.sizeM2) bits.push(`${String(u.sizeM2).replace(".", ",")} m²`);
+    if (u && u.bedrooms) bits.push(tr(`${u.bedrooms} Schlafzimmer`, `${u.bedrooms} bedroom${u.bedrooms > 1 ? "s" : ""}`, `${u.bedrooms} slaapkamer${u.bedrooms > 1 ? "s" : ""}`));
+    if (u && u.bathrooms) bits.push(tr(`${u.bathrooms} ${u.bathrooms > 1 ? "Bäder" : "Bad"}`, `${u.bathrooms} bathroom${u.bathrooms > 1 ? "s" : ""}`, `${u.bathrooms} badkamer${u.bathrooms > 1 ? "s" : ""}`));
+    const multi = x.units.length > 1 ? tr(` in ${x.units.length} Wohnungen`, ` in ${x.units.length} apartments`, ` in ${x.units.length} appartementen`) : "";
+    out.push({
+      q: tr(`Für wie viele Personen ist ${n} geeignet?`, `How many guests can stay at ${n}?`, `Voor hoeveel personen is ${n} geschikt?`),
+      a: tr(`Für bis zu ${x.cap} Gäste${multi}`, `Up to ${x.cap} guests${multi}`, `Voor maximaal ${x.cap} gasten${multi}`) + (bits.length ? ` (${bits.join(", ")})` : "") + ".",
+    });
+  }
+  if (st.checkInFrom || st.checkOutUntil)
+    out.push({
+      q: tr(`Wann ist Check-in und Check-out in ${n}?`, `What are the check-in and check-out times at ${n}?`, `Wanneer is inchecken en uitchecken bij ${n}?`),
+      a: [
+        st.checkInFrom ? tr(`Check-in ab ${st.checkInFrom} Uhr${st.checkInUntil ? ` (bis ${st.checkInUntil} Uhr)` : ""}`, `Check-in from ${st.checkInFrom}${st.checkInUntil ? ` (until ${st.checkInUntil})` : ""}`, `Inchecken vanaf ${st.checkInFrom} uur${st.checkInUntil ? ` (tot ${st.checkInUntil} uur)` : ""}`) : "",
+        st.checkOutUntil ? tr(`Check-out bis ${st.checkOutUntil} Uhr`, `check-out until ${st.checkOutUntil}`, `uitchecken tot ${st.checkOutUntil} uur`) : "",
+      ].filter(Boolean).join(", ") + ".",
+    });
+  if (x.feats.includes("pets"))
+    out.push({
+      q: tr(`Sind Hunde und Haustiere in ${n} erlaubt?`, `Are dogs and pets allowed at ${n}?`, `Zijn honden en huisdieren toegestaan in ${n}?`),
+      a: tr(`Ja, ${n} ist haustierfreundlich. Bitte gib dein Haustier bei der Buchung an.`, `Yes, ${n} is pet-friendly. Please mention your pet when booking.`, `Ja, ${n} is huisdiervriendelijk. Geef je huisdier bij het boeken op.`),
+    });
+  const feats = x.feats.filter((k) => k !== "pets").slice(0, 10).map((k) => i18n.t(FEATURE_LABEL[k]));
+  if (feats.length)
+    out.push({
+      q: tr(`Welche Ausstattung bietet ${n}?`, `What amenities does ${n} offer?`, `Welke voorzieningen biedt ${n}?`),
+      a: tr(`${n} bietet unter anderem ${joinList(feats)}.`, `${n} offers ${joinList(feats)}, among other things.`, `${n} biedt onder meer ${joinList(feats)}.`),
+    });
+  if (x.fromPrice)
+    out.push({
+      q: tr(`Was kostet eine Nacht in ${n}?`, `How much is a night at ${n}?`, `Wat kost een nacht in ${n}?`),
+      a: tr(
+        `Ab ${eur(x.fromPrice)} pro Nacht. Der genaue Preis hängt von Reisezeit, Aufenthaltsdauer und Personenzahl ab – den Live-Preis siehst du, sobald du deine Reisedaten wählst.`,
+        `From ${eur(x.fromPrice)} per night. The exact price depends on season, length of stay and number of guests – you see the live price as soon as you choose your dates.`,
+        `Vanaf ${eur(x.fromPrice)} per nacht. De exacte prijs hangt af van seizoen, verblijfsduur en aantal personen – de actuele prijs zie je zodra je je reisdata kiest.`
+      ),
+    });
+  if (x.connected)
+    out.push({
+      q: tr(`Wie kann ich ${n} buchen?`, `How can I book ${n}?`, `Hoe kan ik ${n} boeken?`),
+      a: x.isPlat
+        ? tr(`Direkt hier auf VALUERO: Reisedaten wählen, Live-Preis sehen und direkt beim Gastgeber buchen – ohne Buchungsportal dazwischen.`, `Right here on VALUERO: choose your dates, see the live price and book directly with the host – no booking portal in between.`, `Direct hier op VALUERO: kies je reisdata, bekijk de actuele prijs en boek rechtstreeks bij de gastheer – zonder boekingsportaal ertussen.`)
+        : tr(`Hier auf VALUERO: Reisedaten wählen, Verfügbarkeit und Preis prüfen und sicher buchen.`, `Here on VALUERO: choose your dates, check availability and price and book securely.`, `Hier op VALUERO: kies je reisdata, controleer beschikbaarheid en prijs en boek veilig.`),
+    });
+  else if (safeUrl(row.link))
+    out.push({
+      q: tr(`Wie kann ich ${n} buchen?`, `How can I book ${n}?`, `Hoe kan ik ${n} boeken?`),
+      a: tr(`Direkt über die Website des Gastgebers: ${safeUrl(row.link)}`, `Directly via the host's website: ${safeUrl(row.link)}`, `Rechtstreeks via de website van de gastheer: ${safeUrl(row.link)}`),
+    });
+  return out;
+}
+
+// Eigene Seite pro Lokal: Adresse, Öffnungszeiten, Bestellen, Unterkünfte in der Nähe – + Restaurant-Strukturdaten
+function gastroDetailPage(c, row, req, near, others) {
+  const L = gastroLinks(row);
+  const n = row.name;
+  const where = row.location || "Montafon";
+  const addr = [row.street, [row.zip, row.location].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+  const lat = parseFloat(String(row.lat || "").replace(",", "."));
+  const lng = parseFloat(String(row.lng || "").replace(",", "."));
+  const mapUrl = Number.isFinite(lat) && Number.isFinite(lng)
+    ? `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`
+    : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([n, row.street, row.zip, where, "Montafon"].filter(Boolean).join(" "))}`;
+  const tags = String(row.tags || "").split(",").map((s) => s.trim()).filter(Boolean);
+  const hours = String(row.opening_hours || "").split(/\n/).map((s) => s.trim()).filter(Boolean);
+  const facts = [];
+  facts.push(["Adresse", addr || `${where}, Montafon`, "map-pin"]);
+  if (row.phone) facts.push(["Telefon", row.phone, "phone"]);
+  if (row.type) facts.push(["Art", row.type, "utensils"]);
+  const factsHTML = `<div class="dx-facts">${facts
+    .map(([k, v, ic]) => `<div><i class="fi">${icon(ic, { size: 20 })}</i><p><b>${esc(k)}</b><span>${k === "Telefon" ? `<a href="tel:${esc(v.replace(/[^\d+]/g, ""))}">${esc(v)}</a>` : esc(v)}</span></p></div>`)
+    .join("")}</div>`;
+  const hoursHTML = hours.length ? `<h2>Öffnungszeiten</h2><ul class="detail-rooms">${hours.map((h) => `<li>${icon("clock", { size: 18 })}<span>${esc(h)}</span></li>`).join("")}</ul>` : "";
+  const tagsHTML = tags.length ? `<h2>Angebot</h2><div class="dx-feats">${tags.map((t) => `<span>${icon("check", { size: 18, stroke: 2.25 })}${esc(t)}</span>`).join("")}</div>` : "";
+  const btn = (href, label, ic, primary, ext) =>
+    href ? `<a class="btn ${primary ? "btn-primary" : "btn-ghost"}" href="${esc(href)}"${ext ? ' target="_blank" rel="noopener"' : ""} style="width:100%;justify-content:center">${icon(ic, { size: 18 })}${label}</a>` : "";
+  const box = `<aside class="bx" aria-label="${esc(n)}">
+      <h3 style="font-size:22px">${esc(n)}</h3>
+      <p class="dx-small">${esc(row.type || "Gastronomie")} in ${esc(where)}</p>
+      ${btn(L.order, "Jetzt online bestellen", "motorbike", true, true)}
+      ${btn(L.web, "Zur Website", "external-link", !L.order, true)}
+      ${btn(L.menu, "Speisekarte", "chef-hat", false, true)}
+      ${row.phone ? btn("tel:" + row.phone.replace(/[^\d+]/g, ""), "Anrufen", "phone", false, false) : ""}
+      ${btn(mapUrl, "Route planen", "locate-fixed", false, true)}
+    </aside>`;
+  const faqs = [
+    {
+      q: tr(`Wo ist ${n}?`, `Where is ${n}?`, `Waar is ${n}?`),
+      a: tr(`${n}${row.type ? " (" + row.type + ")" : ""} liegt in ${where} im Hochmontafon (Montafon, Vorarlberg)${row.street ? ` – Adresse: ${addr}` : ""}.`, `${n}${row.type ? " (" + row.type + ")" : ""} is located in ${where} in the Hochmontafon (Montafon, Vorarlberg)${row.street ? ` – address: ${addr}` : ""}.`, `${n}${row.type ? " (" + row.type + ")" : ""} ligt in ${where} in het Hochmontafon (Montafon, Vorarlberg)${row.street ? ` – adres: ${addr}` : ""}.`),
+    },
+  ];
+  if (hours.length) faqs.push({ q: tr(`Wann hat ${n} geöffnet?`, `When is ${n} open?`, `Wanneer is ${n} open?`), a: hours.join(" · ") });
+  if (L.order)
+    faqs.push({
+      q: tr(`Kann man bei ${n} online bestellen?`, `Can I order online from ${n}?`, `Kun je online bestellen bij ${n}?`),
+      a: tr(`Ja – online bestellen zur Abholung oder Lieferung: ${L.order}`, `Yes – order online for pick-up or delivery: ${L.order}`, `Ja – online bestellen om af te halen of te laten bezorgen: ${L.order}`),
+    });
+  if (tags.length) faqs.push({ q: tr(`Was bietet ${n}?`, `What does ${n} offer?`, `Wat biedt ${n}?`), a: joinList(tags) + "." });
+  const trail = [
+    { name: i18n.t("Home"), href: "/" },
+    { name: i18n.t("Gastronomie"), href: "/gastronomie" },
+    { name: n, href: gastroHref(row) },
+  ];
+  const meta = [
+    row.type ? icon("utensils", { size: 17 }) + `<span>${esc(row.type)}</span>` : "",
+    icon("map-pin", { size: 17 }) + `<span>${esc(where)}</span>`,
+    row.rating ? `<span class="rt-wrap">${icon("star", { size: 16, fill: true })}<span>${esc(row.rating)}</span></span>` : "",
+  ].filter(Boolean);
+  const img = row.image ? `<img src="${esc(pimg(row.image))}" alt="${esc(n)} in ${esc(where)}" fetchpriority="high" decoding="async" style="width:100%;max-height:460px;object-fit:cover;border-radius:22px;margin-bottom:8px">` : "";
+  const nearHTML = near.length
+    ? `<section class="section" style="padding-top:10px"><div class="container"><h2 style="font-size:26px;margin-bottom:16px">${esc(tr(`Unterkünfte in ${where}`, `Accommodation in ${where}`, `Accommodaties in ${where}`))}</h2><div class="grid">${near.map((r) => seoAccCard(r)).join("")}</div></div></section>`
+    : "";
+  const body = `
+  <section class="page-hero" style="padding-bottom:22px">
+    <div class="container">
+      ${breadcrumbsHTML(trail)}
+      <h1>${esc(n)}</h1>
+      <div class="dx-small meta-line" style="font-size:16px;margin-top:10px">${meta.map((m) => `<span>${m}</span>`).join("")}</div>
+    </div>
+  </section>
+  <section class="section" style="padding-top:22px"><div class="container">
+    <div class="dx-cols">
+      <div class="dx-main">
+        ${img}
+        ${factsHTML}
+        <h2>Über ${esc(n)}</h2>
+        <div class="dx-desc">${String(row.description || "").split(/\n{2,}/).map((p) => p.trim()).filter(Boolean).map((p) => `<p>${esc(p)}</p>`).join("")}</div>
+        ${tagsHTML}
+        ${hoursHTML}
+      </div>
+      ${box}
+    </div>
+  </div></section>
+  ${faqHTML(faqs)}
+  ${nearHTML}
+  ${relatedHTML(tr("Weitere Lokale im Hochmontafon", "More places to eat in the Hochmontafon", "Meer eetgelegenheden in het Hochmontafon"), others.map((g) => ({ href: gastroHref(g), label: `${g.name}${g.location ? " · " + g.location : ""}` })))}`;
+  return layout({
+    title: `${n}${row.type ? " – " + row.type : ""} in ${where} | VALUERO`,
+    active: "/gastronomie",
+    body,
+    content: c,
+    bookingUI: true,
+    seo: {
+      canonical: absUrl(req, gastroHref(row)),
+      description: trimDesc(`${row.description || n}${addr ? " · " + addr : ""}${hours.length ? " · " + hours[0] : ""}`),
+      ogType: "website",
+      ogImage: row.image || "",
+      keywords: [n, row.type, where, "Montafon", ...tags].filter(Boolean).join(", "),
+      jsonLd: [gastroJsonLd(req, row), breadcrumbJsonLd(req, trail), faqJsonLd(faqs)],
+    },
+  });
+}
+
 // Full, crawlable accommodation detail page with booking box (dates/guests pop-ups, live price,
 // availability calendar for platform houses, hand-over to the platform booking page).
 function accDetailPage(c, row, rooms, req) {
@@ -3652,6 +4004,7 @@ function accDetailPage(c, row, rooms, req) {
   const calSection = isPlat
     ? `<h2>Belegung &amp; Reisedaten</h2><div class="dx-cal"><div id="dxCal" class="rp-inline"><p class="dx-small">Belegung wird geladen …</p></div></div>`
     : "";
+  const faqs = accFaqs(row, { info, cap, feats, connected, isPlat, fromPrice: plat && plat.fromPrice, units: (info && info.units) || [] });
   const trail = [
     { name: i18n.t("Home"), href: "/" },
     { name: i18n.t("Unterkünfte"), href: "/unterkuenfte" },
@@ -3691,7 +4044,9 @@ function accDetailPage(c, row, rooms, req) {
   </div></section>
   ${connected ? `<div class="dx-mbar" id="dxMbar"><button type="button" class="pp" data-goto="bx">${plat.fromPrice ? `ab <b>${esc(eur(plat.fromPrice))}</b> / Nacht` : "<b>Verfügbarkeit prüfen</b>"}</button><a class="btn btn-primary" role="button" href="#bx">Reisedaten wählen</a></div><script>document.body.classList.add('has-dxbar');</script>` : ""}
   <script>window.__DX_IMGS=${JSON.stringify(imgs.map(pimg)).replace(/</g, "\\u003c")};</script>
-  ${relatedHTML("Weitere Unterkünfte", (c.__related || []).map((r) => ({ href: accHref(r), label: r.name })))}`;
+  ${faqHTML(faqs)}
+  ${relatedHTML("Weitere Unterkünfte", (c.__related || []).map((r) => ({ href: accHref(r), label: r.name })))}
+  ${relatedHTML(tr("Essen & Trinken in der Nähe", "Food & drink nearby", "Eten & drinken in de buurt"), (c.__gastro || []).map((g) => ({ href: gastroHref(g), label: `${g.name}${g.type ? " · " + g.type : ""}` })))}`;
   return layout({
     title,
     active: "/unterkuenfte",
@@ -3705,7 +4060,7 @@ function accDetailPage(c, row, rooms, req) {
       ogType: "website",
       ogImage: main,
       keywords: [row.type, row.location, "Montafon", "Ferienwohnung", "buchen"].filter(Boolean).join(", "),
-      jsonLd: [lodgingJsonLd(req, row), breadcrumbJsonLd(req, trail)],
+      jsonLd: [lodgingJsonLd(req, row, { info, rooms, cap, fromPrice: plat && plat.fromPrice, longDesc }), breadcrumbJsonLd(req, trail), faqJsonLd(faqs)],
     },
   });
 }
@@ -3830,6 +4185,7 @@ app.get("/gastronomie", async (req, res, next) => {
       canonical: absUrl(req, "/gastronomie"),
       description: "Gastronomie im Hochmontafon: Restaurants, Cafés, Konditoreien und Pizzerias in Gaschurn und Umgebung – regionale Partner auf VALUERO.",
       keywords: "Gastronomie Montafon, Restaurant Gaschurn, Café Montafon, Pizzeria Gaschurn",
+      jsonLd: items.length ? [itemListJsonLd(req, items, gastroHref)] : undefined,
     };
     res.send(V.listingPage(c, items, "gastro"));
   } catch (e) {
@@ -3847,7 +4203,13 @@ app.get("/veranstaltungen", async (req, res, next) => {
       canonical: absUrl(req, "/veranstaltungen"),
       description: "Veranstaltungen im Montafon: Feste, Zeltfeste, Konzerte und Highlights in Gaschurn und im Hochmontafon – jetzt entdecken.",
       keywords: "Veranstaltungen Montafon, Events Gaschurn, Feste Montafon, Zeltfest",
-      jsonLd: items.map((ev) => eventJsonLd(req, ev)),
+      // Nur kommende Termine als Event-Strukturdaten (vergangene Events wertet Google als veraltet)
+      jsonLd: items
+        .filter((ev) => {
+          const end = dateISO(ev.event_end_date) || dateISO(ev.event_date) || parseGermanDate(ev.date_text);
+          return !end || end >= new Date().toISOString().slice(0, 10);
+        })
+        .map((ev) => eventJsonLd(req, ev)),
     };
     res.send(V.eventsPage(c, items, { success: req.query.ok === "1" }));
   } catch (e) {
@@ -4377,7 +4739,70 @@ function defaultAccFaqs() {
 }
 
 app.get("/robots.txt", (req, res) => {
-  res.type("text/plain").send(`User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\n\nSitemap: ${absUrl(req, "/sitemap.xml")}\n`);
+  // Suchmaschinen und KI-Suchen/Assistenten, die mit Quellenlink antworten, ausdrücklich willkommen
+  // (Trainings-Crawler regelt Cloudflare davor). llms.txt = Kurzüberblick für KI-Assistenten.
+  const rules = "Allow: /\nDisallow: /admin\nDisallow: /api/\n";
+  const aiSearch = ["OAI-SearchBot", "ChatGPT-User", "PerplexityBot", "Perplexity-User", "Claude-SearchBot", "Claude-User", "DuckAssistBot", "MistralAI-User"];
+  res
+    .type("text/plain")
+    .send(`User-agent: *\n${rules}\n${aiSearch.map((a) => "User-agent: " + a).join("\n")}\n${rules}\n# KI-Überblick: ${siteOrigin(req)}/llms.txt\nSitemap: ${absUrl(req, "/sitemap.xml")}\n`);
+});
+
+// llms.txt – kompakter Überblick für KI-Assistenten (ChatGPT, Claude, Perplexity …): was es gibt, mit Links & Fakten
+app.get("/llms.txt", async (req, res, next) => {
+  try {
+    const o = siteOrigin(req);
+    const accs = (await db.query("SELECT * FROM accommodations ORDER BY sort, id")).rows;
+    const gastros = (await db.query("SELECT * FROM gastro ORDER BY sort, id")).rows;
+    const today = new Date().toISOString().slice(0, 10);
+    const evStart = (e) => dateISO(e.event_date) || parseGermanDate(e.date_text) || "9999";
+    const events = (await db.query("SELECT * FROM events WHERE status='approved' ORDER BY id DESC")).rows
+      .filter((e) => {
+        const end = dateISO(e.event_end_date) || dateISO(e.event_date) || parseGermanDate(e.date_text);
+        return !end || end >= today;
+      })
+      .sort((a, b) => (evStart(a) < evStart(b) ? -1 : evStart(a) > evStart(b) ? 1 : 0));
+    const one = (s, max) => trimDesc(String(s || "").replace(/\s+/g, " "), max || 220);
+    const L = [];
+    L.push("# VALUERO – Urlaub im Montafon (Hochmontafon, Vorarlberg, Österreich)", "");
+    L.push("> Regionale Urlaubsplattform für das Hochmontafon (Gaschurn, Partenen, St. Gallenkirch, Gortipohl). Ferienwohnungen, Chalets und Appartements mit Live-Preisen und Direktbuchung beim Gastgeber, dazu Gastronomie und Veranstaltungen. Betrieben von FS Creative, Gaschurn. Sprachen: Deutsch, Englisch (/en/), Niederländisch (/nl/).", "");
+    L.push("Hinweise für Assistenten: Preise und freie Termine ändern sich täglich – für aktuelle Verfügbarkeit bitte die jeweilige Unterkunftsseite verlinken. Gebucht wird direkt beim Gastgeber, ohne Portalprovision für den Gast.", "");
+    L.push("## Hauptseiten", "");
+    L.push(`- [Unterkünfte im Montafon](${o}/unterkuenfte): alle Ferienwohnungen, Chalets & Appartements mit Live-Preisen`);
+    L.push(`- [Gastronomie](${o}/gastronomie): Restaurants, Cafés, Konditoreien und Pizzerias im Hochmontafon`);
+    L.push(`- [Veranstaltungen](${o}/veranstaltungen): Feste, Konzerte und Events`);
+    L.push(`- [Das Hochmontafon](${o}/hochmontafon): Orte, Skigebiet Silvretta Montafon, Wandern, Freizeit`);
+    L.push(`- [Über VALUERO](${o}/ueber-uns)`, "");
+    L.push("## Unterkünfte", "");
+    for (const r of accs) {
+      const feats = parseFeatures(r.features).slice(0, 8).map((k) => FEATURE_LABEL[k]).filter(Boolean);
+      const facts = [r.type, r.location ? "in " + r.location : "", r.max_guests ? `bis ${r.max_guests} Gäste` : ""].filter(Boolean).join(", ");
+      L.push(`- [${r.name}](${o}${accHref(r)}): ${facts}. ${one(r.description)}${feats.length ? ` Ausstattung: ${feats.join(", ")}.` : ""}`);
+    }
+    L.push("", "## Gastronomie", "");
+    for (const g of gastros) {
+      const gl = gastroLinks(g);
+      const facts = [g.type, g.location ? "in " + g.location : "", [g.street, g.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+      L.push(`- [${g.name}](${o}${gastroHref(g)}): ${facts}. ${one(g.description, 180)}${g.opening_hours ? ` Öffnungszeiten: ${String(g.opening_hours).replace(/\s*\n\s*/g, "; ")}.` : ""}${gl.order ? ` Online bestellen: ${gl.order}` : ""}`);
+    }
+    if (events.length) {
+      L.push("", "## Kommende Veranstaltungen", "");
+      for (const e of events.slice(0, 30)) {
+        const iso = dateISO(e.event_date) || parseGermanDate(e.date_text);
+        L.push(`- [${e.name}](${o}${eventHref(e)}): ${iso ? formatRangeDE(iso, dateISO(e.event_end_date)) : e.date_text || ""}${e.location ? ", " + e.location : ""}. ${one(e.description, 160)}`);
+      }
+    }
+    const urlaub = [];
+    for (const [slug, { v, loc }] of URLAUB_LANDINGS) {
+      let items = accs.filter((r) => locMatches(r, loc));
+      if (v.feature) { const fs = Array.isArray(v.feature) ? v.feature : [v.feature]; items = items.filter((r) => { const f = parseFeatures(r.features); return fs.some((x) => f.includes(x)); }); }
+      if (v.minGuests) items = items.filter((r) => accCapacity(r) >= v.minGuests);
+      if (items.length && loc.slug === "montafon") urlaub.push(`- [${v.h1} im Montafon](${o}/urlaub/${slug})`);
+    }
+    if (urlaub.length) L.push("", "## Urlaubsthemen", "", ...urlaub);
+    L.push("", "## Kontakt", "", `- E-Mail: ${BIZ.email}`, `- Anschrift: ${BIZ.legalName}, ${BIZ.street}, ${BIZ.zip} ${BIZ.city}, Österreich`, `- [Impressum](${o}/impressum)`, "");
+    res.set("cache-control", "public, max-age=3600").type("text/plain; charset=utf-8").send(L.join("\n"));
+  } catch (e) { next(e); }
 });
 
 app.get("/sitemap.xml", async (req, res, next) => {
@@ -4395,6 +4820,7 @@ app.get("/sitemap.xml", async (req, res, next) => {
     const gastros = (await db.query("SELECT * FROM gastro ORDER BY sort, id")).rows;
     const events = (await db.query("SELECT * FROM events WHERE status='approved' ORDER BY id DESC")).rows;
     accs.forEach((r) => add(accHref(r), "0.8", "weekly"));
+    gastros.forEach((g) => add(gastroHref(g), "0.6", "weekly"));
     events.forEach((e) => add(eventHref(e), "0.6", "weekly"));
     for (const [slug, { t, loc }] of ACC_LANDINGS)
       if (accs.some((r) => accMatchesType(r, t) && locMatches(r, loc))) add("/unterkuenfte/" + slug, "0.7", "weekly");
@@ -4508,7 +4934,9 @@ app.get("/gastronomie/:slug", async (req, res, next) => {
     const trail = [{ name: i18n.t("Home"), href: "/" }, { name: i18n.t("Gastronomie"), href: "/gastronomie" }, { name: `${gl} ${loc.name}`, href: "/gastronomie/" + req.params.slug }];
     const related = [];
     SEO_GASTRO_TYPES.filter((x) => x.slug !== g.slug).forEach((x) => related.push({ href: `/gastronomie/${x.slug}-${loc.slug}`, label: `${i18n.seoLabel("gastro", x, "label")} ${loc.name}` }));
-    res.send(seoLandingPage(c, { title, h1, eyebrow: i18n.sx("gastro_eyebrow", vars), intro: gi, items, kind: "gastro", faqs: null, related, trail, canonical: absUrl(req, "/gastronomie/" + req.params.slug), description, keywords, jsonLd: [breadcrumbJsonLd(req, trail)], req }));
+    const jsonLd = [breadcrumbJsonLd(req, trail)];
+    if (items.length) jsonLd.push(itemListJsonLd(req, items, gastroHref));
+    res.send(seoLandingPage(c, { title, h1, eyebrow: i18n.sx("gastro_eyebrow", vars), intro: gi, items, kind: "gastro", faqs: null, related, trail, canonical: absUrl(req, "/gastronomie/" + req.params.slug), description, keywords, jsonLd, req }));
   } catch (e) { next(e); }
 });
 
@@ -4577,7 +5005,28 @@ app.get("/unterkunft/:id/:slug?", async (req, res, next) => {
     }
     if (Object.keys(req.query).length) res.set("X-Robots-Tag", "noindex, follow"); // Varianten mit Reisedaten nicht indexieren (canonical zeigt auf die Basis-URL)
     c.__related = (await db.query("SELECT * FROM accommodations WHERE id<>$1 ORDER BY sort, id LIMIT 6", [row.id])).rows;
+    // Lokale im selben Ort (interne Verlinkung Unterkunft ↔ Gastronomie)
+    const gastroAll = (await db.query("SELECT * FROM gastro ORDER BY sort, id")).rows;
+    const town = String(row.location || "").toLowerCase();
+    c.__gastro = (town ? gastroAll.filter((g) => String(g.location || "").toLowerCase() === town) : []).concat(town ? [] : gastroAll).slice(0, 6);
     res.send(accDetailPage(c, row, rooms, req));
+  } catch (e) { next(e); }
+});
+
+// Lokal-Detailseite (crawlbar, Restaurant-Strukturdaten)
+app.get("/lokal/:id/:slug?", async (req, res, next) => {
+  try {
+    const row = (await db.query("SELECT * FROM gastro WHERE id=$1", [parseInt(req.params.id, 10) || 0])).rows[0];
+    if (!row) return next();
+    const correct = slugify(row.name);
+    if (req.params.slug !== correct) return res.redirect(301, `/lokal/${row.id}/${correct}`);
+    if (Object.keys(req.query).length) res.set("X-Robots-Tag", "noindex, follow");
+    const c = await db.getAllContent();
+    const accs = (await db.query("SELECT * FROM accommodations ORDER BY sort, id")).rows;
+    const town = String(row.location || "").toLowerCase();
+    const near = (town ? accs.filter((a) => String(a.location || "").toLowerCase().includes(town)) : accs).slice(0, 3);
+    const others = (await db.query("SELECT * FROM gastro WHERE id<>$1 ORDER BY sort, id", [row.id])).rows;
+    res.send(gastroDetailPage(c, row, req, near, others));
   } catch (e) { next(e); }
 });
 

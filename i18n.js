@@ -23,7 +23,7 @@ const store = () => als.getStore() || null;
 const getLang = () => (als.getStore() || {}).lang || DEFAULT;
 
 // Paths that are never language-prefixed.
-const NO_PREFIX = /^\/(admin|img|media|api|assets|favicon\.svg|sitemap\.xml|robots\.txt)(\/|\?|#|$)/;
+const NO_PREFIX = /^\/(admin|img|media|api|assets|favicon\.svg|sitemap\.xml|robots\.txt|llms\.txt)(\/|\?|#|$)/;
 function localizePath(p, lang) {
   lang = lang || getLang();
   if (lang === DEFAULT || typeof p !== "string" || !p.startsWith("/") || p.startsWith("//")) return p;
@@ -322,6 +322,13 @@ const UI = {
   "Ebenfalls beliebt": ["Also popular", "Ook populair"],
   "FAQ": ["FAQ", "Veelgestelde vragen"],
   "Häufige Fragen": ["Frequently asked questions", "Veelgestelde vragen"],
+  "Adresse": ["Address", "Adres"],
+  "Öffnungszeiten": ["Opening hours", "Openingstijden"],
+  "Jetzt online bestellen": ["Order online now", "Nu online bestellen"],
+  "Speisekarte": ["Menu", "Menukaart"],
+  "Anrufen": ["Call", "Bellen"],
+  "Route planen": ["Get directions", "Route plannen"],
+  "Art": ["Type", "Soort"],
   "Aktuell keine passenden Einträge – sieh dir alle": ["No matching entries at the moment – see all", "Momenteel geen passende vermeldingen – bekijk alle"],
   "an.": [".", "."],
   "Dieser Text liegt nur auf Deutsch vor und ist in dieser Fassung rechtsverbindlich.": ["This text is only available in German, and the German version is the legally binding one.", "Deze tekst is alleen in het Duits beschikbaar; alleen de Duitse versie is juridisch bindend."],
