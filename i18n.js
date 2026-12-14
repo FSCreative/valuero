@@ -695,10 +695,11 @@ const API_KEYS = new Set(["error", "label", "type", "badge"]);
 const SX = {
   default_desc: {
     de: "VALUERO – {tag}: Ferienwohnungen, Chalets & Appartements im Hochmontafon mit Live-Preisen direkt buchen. Dazu Gastronomie & Events.",
-    en: "VALUERO – {tag}: book holiday apartments, chalets & apartments in the Hochmontafon directly with live prices. Plus dining & events.",
-    nl: "VALUERO – {tag}: boek vakantieappartementen, chalets & appartementen in het Hochmontafon direct met actuele prijzen. Plus horeca & evenementen.",
+    en: "VALUERO – {tag}: book holiday apartments, chalets & apartments in the Hochmontafon (Austria) directly with the host, with live prices. Plus dining & events.",
+    nl: "VALUERO – {tag}: boek vakantiehuizen, chalets & appartementen in het Hochmontafon (Oostenrijk) direct bij de gastheer, met actuele prijzen. Plus horeca & evenementen.",
   },
-  acc_title: { de: "{label} {name} – jetzt buchen | VALUERO", en: "{label} {name} – book now | VALUERO", nl: "{label} {name} – nu boeken | VALUERO" },
+  // Gäste aus dem Ausland suchen mit Land („Austria“, „Oostenrijk“) – daher im Titel
+  acc_title: { de: "{label} {name} – jetzt buchen | VALUERO", en: "{label} {name}, Austria – book direct | VALUERO", nl: "{label} {name}, Oostenrijk – direct boeken | VALUERO" },
   acc_h1: { de: "{label} {where}", en: "{label} {where}", nl: "{label} {where}" },
   acc_intro: {
     de: "{label} {where}: Entdecke handverlesene {labelLower} für {benefit}. Auf VALUERO vergleichst du Ausstattung und Lage, siehst tagesaktuelle Preise und buchst viele Unterkünfte direkt online.",
@@ -712,8 +713,8 @@ const SX = {
   },
   acc_keywords: {
     de: "{label}, {one} {name}, Unterkunft {name}, Montafon, Hochmontafon, buchen",
-    en: "{label}, {one} {name}, accommodation {name}, Montafon, Hochmontafon, book",
-    nl: "{label}, {one} {name}, accommodatie {name}, Montafon, Hochmontafon, boeken",
+    en: "{label}, {one} {name}, accommodation {name}, Montafon, Hochmontafon, Austria, Vorarlberg, book direct",
+    nl: "{label}, {one} {name}, accommodatie {name}, vakantiehuis {name}, Montafon, Oostenrijk, Vorarlberg, wintersport, direct boeken",
   },
   acc_faq_q: { de: "Wie finde ich eine {one} {where}?", en: "How do I find a {one} {where}?", nl: "Hoe vind ik een {one} {where}?" },
   acc_faq_a: {
@@ -722,13 +723,13 @@ const SX = {
     nl: "Vul hierboven je reisdata in, filter op voorzieningen en vergelijk beschikbare {labelLower} {where} met actuele prijzen.",
   },
   acc_eyebrow: { de: "Unterkünfte · {name}", en: "Accommodations · {name}", nl: "Accommodaties · {name}" },
-  urlaub_title: { de: "{h1} {where} – Unterkünfte & Tipps | VALUERO", en: "{h1} {where} – accommodations & tips | VALUERO", nl: "{h1} {where} – accommodaties & tips | VALUERO" },
+  urlaub_title: { de: "{h1} {where} – Unterkünfte & Tipps | VALUERO", en: "{h1} {where}, Austria – accommodation & tips | VALUERO", nl: "{h1} {where}, Oostenrijk – accommodaties & tips | VALUERO" },
   urlaub_desc: {
     de: "{h1} {where}: passende Unterkünfte mit tagesaktuellen Preisen, Tipps und Highlights. Jetzt planen und direkt online buchen.",
-    en: "{h1} {where}: suitable accommodations with up-to-date prices, tips and highlights. Plan now and book directly online.",
-    nl: "{h1} {where}: passende accommodaties met actuele prijzen, tips en hoogtepunten. Plan nu en boek direct online.",
+    en: "{h1} {where} (Vorarlberg, Austria): suitable accommodation with up-to-date prices, tips and highlights. Plan now and book directly with the host.",
+    nl: "{h1} {where} (Vorarlberg, Oostenrijk): passende vakantiehuizen en appartementen met actuele prijzen, tips en hoogtepunten. Plan nu en boek direct bij de gastheer.",
   },
-  urlaub_keywords: { de: "{h1}, {h1} {name}, Montafon, Unterkunft, buchen", en: "{h1}, {h1} {name}, Montafon, accommodation, book", nl: "{h1}, {h1} {name}, Montafon, accommodatie, boeken" },
+  urlaub_keywords: { de: "{h1}, {h1} {name}, Montafon, Unterkunft, buchen", en: "{h1}, {h1} {name}, {h1} Austria, Montafon, accommodation, book direct", nl: "{h1}, {h1} {name}, {h1} Oostenrijk, Montafon, vakantiehuis, appartement, direct boeken" },
   urlaub_faq_q: { de: "Wann ist die beste Zeit für {h1} {where}?", en: "When is the best time for a {h1Lower} {where}?", nl: "Wanneer is de beste tijd voor {h1Lower} {where}?" },
   urlaub_faq_a: {
     de: "Das Hochmontafon ist ganzjährig ein tolles Ziel – im Winter für Skifahren, im Sommer für Wandern und Bergtouren. Prüfe die Verfügbarkeit deiner Wunschunterkunft direkt online.",
@@ -796,7 +797,8 @@ const SEO = {
     familienfreundlich: { label: ["Family-friendly accommodations", "Gezinsvriendelijke accommodaties"], one: ["family-friendly accommodation", "gezinsvriendelijke accommodatie"], benefit: ["a relaxed family holiday", "een ontspannen gezinsvakantie"] },
   },
   vac: {
-    skiurlaub: { h1: ["Ski holiday", "Skivakantie"], intro: ["The Montafon is a winter dream: over 200 km of pistes, modern lifts and snow-sure slopes from Silvretta Montafon to Gargellen. From your accommodation straight onto the piste, in the evening to a cosy mountain hut – find your ski accommodation here with up-to-date prices.", "Het Montafon is een winterdroom: ruim 200 kilometer piste, moderne liften en sneeuwzekere hellingen van Silvretta Montafon tot Gargellen. Van je accommodatie direct de piste op, 's avonds naar een gezellige berghut – vind hier je skiaccommodatie met actuele prijzen."] },
+    // NL: Niederländer suchen „wintersport“ (häufiger als „skivakantie“)
+    skiurlaub: { h1: ["Ski holiday", "Wintersport"], intro: ["The Montafon is a winter dream: over 200 km of pistes, modern lifts and snow-sure slopes from Silvretta Montafon to Gargellen. From your accommodation straight onto the piste, in the evening to a cosy mountain hut – find your ski accommodation here with up-to-date prices.", "Het Montafon is een winterdroom: ruim 200 kilometer piste, moderne liften en sneeuwzekere hellingen van Silvretta Montafon tot Gargellen. Van je accommodatie direct de piste op, 's avonds naar een gezellige berghut – vind hier je skiaccommodatie met actuele prijzen."] },
     winterurlaub: { h1: ["Winter holiday", "Wintervakantie"], intro: ["Skiing, tobogganing, winter hiking or simply enjoying the snowy mountain panorama: winter in the Hochmontafon has something for everyone. Compare accommodations, see live prices and book many of them directly online.", "Skiën, sleeën, winterwandelen of gewoon genieten van het besneeuwde bergpanorama: de winter in het Hochmontafon heeft voor ieder wat wils. Vergelijk accommodaties, bekijk actuele prijzen en boek er veel direct online."] },
     wanderurlaub: { h1: ["Hiking holiday", "Wandelvakantie"], intro: ["From easy valley paths to high-alpine tours around Piz Buin and Vallüla: the Montafon is a hiker's paradise. Find the right accommodation as a base camp for your mountain tours.", "Van gemoedelijke dalwandelingen tot hoogalpiene tochten rond Piz Buin en Vallüla: het Montafon is een paradijs voor wandelaars. Vind de juiste accommodatie als basiskamp voor je bergtochten."] },
     sommerurlaub: { h1: ["Summer holiday", "Zomervakantie"], intro: ["Mountain air, mountain lakes and endless hiking trails – summer in the Hochmontafon is wonderfully cool and active. Here you will find holiday apartments and chalets for your summer holiday.", "Berglucht, bergmeren en eindeloze wandelroutes – de zomer in het Hochmontafon is heerlijk koel en actief. Hier vind je vakantieappartementen en chalets voor je zomervakantie."] },
@@ -853,6 +855,19 @@ function translatePlain(text, lang) {
     if (any) return pieces.join(" · ");
   }
   for (const [re, tr] of RULES) if (re.test(text)) return text.replace(re, tr[IDX[lang]]);
+  // gekürzter Text („…“) eines gepflegten Inhalts → passend gekürzte Übersetzung
+  if (text.endsWith("…") && text.length > 40) {
+    const pre = text.slice(0, -1).trim();
+    const full = Object.keys(CONTENT).find((k) => k.startsWith(pre));
+    if (full) {
+      const tr = pickFrom(CONTENT, full, lang);
+      const cut = tr.slice(0, pre.length + 10);
+      return (cut.length < tr.length ? cut.replace(/\s+\S*$/, "") : cut).replace(/[\s,.;:–-]+$/, "") + "…";
+    }
+  }
+  // automatische Übersetzung (Fallback für Texte ohne Tabellen-Eintrag – z. B. neue Events, Gastgeber-Texte)
+  const dv = dynLookup(text, lang);
+  if (dv !== undefined) return dv;
   let out = text;
   let hit = false;
   // longest first so that specific fragments win over short ones
@@ -863,18 +878,78 @@ function translatePlain(text, lang) {
     }
   }
   if (hit) return out;
-  if (text.endsWith("…") && text.length > 40) {
-    const pre = text.slice(0, -1).trim();
-    const full = Object.keys(CONTENT).find((k) => k.startsWith(pre));
-    if (full) {
-      const tr = pickFrom(CONTENT, full, lang);
-      const cut = tr.slice(0, pre.length + 10);
-      return (cut.length < tr.length ? cut.replace(/\s+\S*$/, "") : cut).replace(/[\s,.;:–-]+$/, "") + "…";
-    }
-  }
   return undefined;
 }
 const PARTS_SORTED = PARTS.slice().sort((a, b) => b[0].length - a[0].length);
+
+/* ------------------------------------------------------------------ */
+/* Automatische Übersetzung (Fallback)                                 */
+/* Texte ohne Tabellen-Eintrag werden gesammelt, im Hintergrund von     */
+/* server.js übersetzt (Claude) und gespeichert. Bis dahin: Deutsch.    */
+/* Rechtstexte (AGB, Datenschutz, Impressum) bleiben bewusst deutsch.   */
+/* ------------------------------------------------------------------ */
+const DYN = new Map();
+const DYN_PENDING = new Map();
+let dynOn = false;
+const dynKey = (text, lang) => lang + "\u0001" + text;
+function dynEligible(text) {
+  if (text.length < 12 || text.length > 4000) return false;
+  if (!/\s/.test(text) || !/[A-Za-zÄÖÜäöüß]{3,}/.test(text)) return false;
+  if (/^(https?:|www\.|mailto:|tel:)/i.test(text) || /^[\w.+-]+@[\w-]+\.[\w.]+$/.test(text)) return false;
+  return true;
+}
+function dynLookup(text, lang) {
+  const v = DYN.get(dynKey(text, lang));
+  if (v !== undefined) return v;
+  if (!dynOn || !dynEligible(text)) return undefined;
+  const st = store();
+  if (st && /^\/(agb|datenschutz|impressum|admin|api)(\/|$)/.test(st.path || "")) return undefined;
+  if (DYN_PENDING.size < 5000) DYN_PENDING.set(dynKey(text, lang), { text, lang });
+  return undefined;
+}
+const dyn = {
+  enable: (on) => (dynOn = !!on),
+  load: (rows) => rows.forEach((r) => DYN.set(dynKey(r.src, r.lang), r.text)),
+  set: (src, lang, text) => DYN.set(dynKey(src, lang), text),
+  // bis zu n offene Texte einer Sprache entnehmen
+  take(n, lang) {
+    const out = [];
+    for (const [k, v] of DYN_PENDING) {
+      if (v.lang !== lang) continue;
+      DYN_PENDING.delete(k);
+      if (!DYN.has(k)) out.push(v.text);
+      if (out.length >= n) break;
+    }
+    return out;
+  },
+  pending: () => DYN_PENDING.size,
+  size: () => DYN.size,
+};
+
+// Strukturdaten (JSON-LD) in der Seitensprache: Beschreibungen, Ausstattung, Stichworte
+const LD_KEYS = new Set(["description", "keywords", "servesCuisine", "areaServed"]);
+const LD_NAME_TYPES = new Set(["LocationFeatureSpecification", "Accommodation", "TouristDestination"]);
+function localizeLd(o, lang) {
+  lang = lang || getLang();
+  if (lang === DEFAULT || !IDX.hasOwnProperty(lang)) return o;
+  const tr = (v) => {
+    if (typeof v !== "string") return v;
+    const r = translatePlain(v, lang);
+    return r === undefined ? v : r;
+  };
+  const walk = (x) => {
+    if (Array.isArray(x)) return x.map(walk);
+    if (!x || typeof x !== "object") return x;
+    const out = {};
+    for (const [k, v] of Object.entries(x)) {
+      if (LD_KEYS.has(k)) out[k] = Array.isArray(v) ? v.map(tr) : tr(v);
+      else if (k === "name" && LD_NAME_TYPES.has(x["@type"])) out[k] = tr(v);
+      else out[k] = walk(v);
+    }
+    return out;
+  };
+  return walk(o);
+}
 
 // Translate the HTML produced by the page templates.
 function translateHtml(html, lang) {
@@ -1070,7 +1145,7 @@ function middleware(req, res, next) {
 
 module.exports = {
   LANGS, DEFAULT, LANG_LABEL, OG_LOCALE, IN_LANGUAGE, NUM_LOCALE,
-  middleware, getLang, store, localizePath, translateHtml, translateJson, translatePlain,
+  middleware, getLang, store, localizePath, translateHtml, translateJson, translatePlain, localizeLd, dyn,
   sx, seoLabel, t, tjs, clientBootstrap, switcherHTML, hreflangTags,
   MONTHS, MONTHS_SHORT, WEEKDAYS,
   _tables: { UI, JS, API, CONTENT, PARTS, RULES, SX, SEO },
