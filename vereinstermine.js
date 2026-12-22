@@ -211,9 +211,10 @@ const SCHEMA = {
           type: { type: "string", description: "Art, z. B. Konzert, Zeltfest, Umzug, Rennen, Brauchtum, Ball, Markt, Wanderung" },
           description: { type: "string", description: "1–2 Sätze auf Deutsch, nur mit Angaben von der Seite" },
           url: { type: "string", description: "Link zur Detailseite des Termins, sonst leer" },
+          own: { type: "boolean", description: "true, wenn der Verein die Veranstaltung selbst (mit-)veranstaltet oder dort auftritt; false, wenn er sie nur in seinem Kalender auflistet (z. B. eine Weltmeisterschaft oder ein Fest eines anderen Veranstalters ohne eigene Beteiligung)" },
           image: { type: "string", description: "Adresse eines Bildes aus der Liste „Bilder auf der Seite“, das genau diese Veranstaltung zeigt oder bewirbt (Plakat, Flyer, Festlogo, Foto davon) – sonst leer" },
         },
-        required: ["name", "date", "end_date", "time", "location", "type", "description", "url", "image"],
+        required: ["name", "date", "end_date", "time", "location", "type", "description", "url", "own", "image"],
         additionalProperties: false,
       },
     },
@@ -316,6 +317,7 @@ module.exports = function setupVereinstermine({ app, db, shell, pendingCount, es
     await db.query("ALTER TABLE event_sources ADD COLUMN IF NOT EXISTS logo TEXT DEFAULT ''");
     await db.query("ALTER TABLE events ADD COLUMN IF NOT EXISTS logo TEXT DEFAULT ''");
     await db.query("ALTER TABLE events ADD COLUMN IF NOT EXISTS organizer TEXT DEFAULT ''");
+    await db.query("ALTER TABLE events ADD COLUMN IF NOT EXISTS org_own BOOLEAN DEFAULT TRUE");
     const n = (await db.query("SELECT COUNT(*)::int AS c FROM event_sources")).rows[0].c;
     if (!n) for (const [name, url, location, active] of SEED) await db.query("INSERT INTO event_sources (name, url, location, active) VALUES ($1,$2,$3,$4)", [name, url, location, active]);
     await db.query("UPDATE event_sources SET name='Ortsfeuerwehr Gortipohl' WHERE name='Ortsfeuerwehr Gortipohl (Bezirksfeuerwehrfest 2027)'");
@@ -325,7 +327,10 @@ module.exports = function setupVereinstermine({ app, db, shell, pendingCount, es
   // Logo und Veranstalter der Quelle an ihre Termine weitergeben (auch nach Änderungen im Admin)
   async function syncEventOrg() {
     const src = (await db.query("SELECT id, name, logo FROM event_sources")).rows;
-    for (const s of src) await db.query("UPDATE events SET logo=$2, organizer=$3 WHERE source_id=$1 AND (coalesce(logo,'')<>$2 OR coalesce(organizer,'')<>$3)", [s.id, s.logo || "", s.name]);
+    for (const s of src) {
+      await db.query("UPDATE events SET logo=$2, organizer=$3 WHERE source_id=$1 AND org_own IS NOT FALSE AND (coalesce(logo,'')<>$2 OR coalesce(organizer,'')<>$3)", [s.id, s.logo || "", s.name]);
+      await db.query("UPDATE events SET logo='', organizer='' WHERE source_id=$1 AND org_own IS FALSE AND (coalesce(logo,'')<>'' OR coalesce(organizer,'')<>'')", [s.id]);
+    }
   }
   // Logo neuer Vereine vorsichtig suchen: Strukturdaten-Logo, Bild mit „logo“ im Kopfbereich, App-Symbol – nie Sponsoren
   async function findLogo(source) {
@@ -383,14 +388,14 @@ module.exports = function setupVereinstermine({ app, db, shell, pendingCount, es
       if (!isISO(end) || end <= date || end > addDays(date, 30)) end = null;
       let image = String(e.image || "").trim();
       if (!/^https?:\/\//i.test(image) || !seen.includes(image) || NOT_LOGO.test(image) || image === source.logo) image = "";
-      valid.push({ ...e, name, date, end, image });
+      valid.push({ ...e, name, date, end, image, own: e.own !== false });
     }
     return valid;
   }
   const lastDay = (e) => e.end || e.date;
   const overlaps = (a, b) => a.date <= lastDay(b) && b.date <= lastDay(a);
   // ausführlicher = mit Zeitraum, Uhrzeit, Ort und längerer Beschreibung
-  const richness = (e) => (e.end ? 100 : 0) + (e.time ? 20 : 0) + (e.location ? 20 : 0) + String(e.description || "").length / 10;
+  const richness = (e) => (e.own === false ? 0 : 50) + (e.end ? 100 : 0) + (e.time ? 20 : 0) + (e.location ? 20 : 0) + String(e.description || "").length / 10;
 
   // gesammelte Termine aller Vereine speichern: derselbe Termin von zwei Vereinen (überschneidendes Datum, ähnlicher Name)
   // nur einmal – der ausführlichere; schon vorhandene Termine (von Hand, Formular, frühere Läufe) nicht noch einmal
@@ -403,6 +408,7 @@ module.exports = function setupVereinstermine({ app, db, shell, pendingCount, es
       const had = (await db.query("SELECT id, image FROM events WHERE source_key=$1", [key])).rows[0];
       if (had) {
         if (!had.image && e.image) await db.query("UPDATE events SET image=$2 WHERE id=$1", [had.id, e.image.slice(0, 500)]);
+        await db.query("UPDATE events SET org_own=$2 WHERE id=$1", [had.id, e.own !== false]);
         continue;
       }
       const near = (await db.query("SELECT name, event_date, event_end_date FROM events WHERE event_date BETWEEN $1 AND $2", [addDays(e.date, -30), lastDay(e)])).rows;
@@ -417,8 +423,8 @@ module.exports = function setupVereinstermine({ app, db, shell, pendingCount, es
       }
       if (!/^https?:\/\//.test(website)) website = base.replace(/\/api\/events$/, "/");
       const r = await db.query(
-        `INSERT INTO events (name, description, location, type, date_text, event_date, event_end_date, website, submitter, status, source_id, source_key, image, logo, organizer)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) ON CONFLICT DO NOTHING RETURNING id`,
+        `INSERT INTO events (name, description, location, type, date_text, event_date, event_end_date, website, submitter, status, source_id, source_key, image, logo, organizer, org_own)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) ON CONFLICT DO NOTHING RETURNING id`,
         [
           e.name,
           String(e.description || "").trim().slice(0, 600),
@@ -433,8 +439,9 @@ module.exports = function setupVereinstermine({ app, db, shell, pendingCount, es
           source.id,
           key,
           String(e.image || "").slice(0, 500),
-          source.logo || "",
-          source.name,
+          e.own === false ? "" : source.logo || "",
+          e.own === false ? "" : source.name,
+          e.own !== false,
         ]
       );
       if (r.rows.length) added.set(source.id, (added.get(source.id) || 0) + 1);
