@@ -1806,7 +1806,7 @@ function eventsPage(c, events, opts) {
     document.getElementById('ev-title').textContent=e.name;
     document.getElementById('ev-date').textContent=e.dateLabel||'';
     document.getElementById('ev-meta').innerHTML=(e.type?'<span class="chip">'+esc(e.type)+'</span>':'')+(e.location?'<span class="chip">'+IC.pin+esc(e.location)+'</span>':'')+(e.dateText&&e.dateLabel!==e.dateText?'<span class="chip">'+IC.clock+esc(e.dateText)+'</span>':'');
-    document.getElementById('ev-desc').textContent=(e.description||'')+(e.organizer?'\\n\\n'+T('Veranstalter')+': '+e.organizer:'');
+    document.getElementById('ev-desc').textContent=(e.description||'')+(e.organizer?'\\n\\n'+T('Verein')+': '+e.organizer:'');
     document.getElementById('ev-actions').innerHTML=e.website?'<a class="btn btn-primary" href="'+esc(e.website)+'" target="_blank" rel="noopener">'+esc(T('Zur Veranstaltung'))+IC.ext+'</a>':'';
     evFocus=document.activeElement;
     ov.classList.add('open');ov.setAttribute('aria-hidden','false');document.body.style.overflow='hidden';
@@ -4214,7 +4214,7 @@ function eventDetailPage(c, ev, req) {
       <div class="eyebrow">${esc(ev.type || "Veranstaltung")}${dateLabel ? " · " + esc(dateLabel) : ""}</div>
       <h1>${esc(ev.name)}</h1>
       ${ev.location ? `<p class="ev-loc">${icon("map-pin", { size: 19 })}<span>${esc(ev.location)}</span></p>` : ""}
-      ${ev.organizer ? `<p class="ev-org">${esc(i18n.t("Veranstalter"))}: <strong>${esc(ev.organizer)}</strong></p>` : ""}
+      ${ev.organizer ? `<p class="ev-org">${esc(i18n.t("Verein"))}: <strong>${esc(ev.organizer)}</strong></p>` : ""}
       </div>
       ${orgLogo}
     </div>
