@@ -425,6 +425,8 @@ module.exports = function setupVereinstermine({ app, db, shell, pendingCount, es
         setInterval(() => tick().catch((e) => console.error("Vereins-Termine:", e.message)), 20 * 60 * 1000);
         setTimeout(() => tick().catch((e) => console.error("Vereins-Termine:", e.message)), 60 * 1000);
         // Testlauf ohne Speichern (Variable VEREINSTERMINE_TESTLAUF=1): Ergebnis nur im Log
+        // sofortiger echter Abruf nach dem Start (Variable VEREINSTERMINE_SOFORT=1) – Dubletten verhindert source_key
+        if (process.env.VEREINSTERMINE_SOFORT === "1") setTimeout(() => runAll("Sofort").catch((e) => console.error("Vereins-Termine:", e.message)), 30 * 1000);
         if (process.env.VEREINSTERMINE_TESTLAUF === "1") setTimeout(() => runAll("Testlauf", { dry: true }).catch((e) => console.error("Vereins-Termine Testlauf:", e.message)), 30 * 1000);
       })
       .catch((e) => console.error("Vereins-Termine (Init):", e.message));
