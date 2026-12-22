@@ -416,7 +416,7 @@ html{-webkit-text-size-adjust:100%}
 }
 .bk-modal .grab{display:none}
 /* ---- Events grid, date badges, gallery preview ---- */
-.ev-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:20px}
+.ev-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:20px;grid-auto-flow:row dense}
 .ev-grid-past{grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:16px;margin-top:16px}
 /* Terminkacheln im Poster-Look: Farbfläche, großes Datum, Vereinslogo groß & transparent im Hintergrund */
 .ev-tile{--evt-bg:#e9dcff;--evt-fg:#2a124f;--evt-line:rgba(0,0,0,.28);position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;gap:18px;min-height:340px;padding:26px;border-radius:28px;cursor:pointer;text-decoration:none;background:var(--evt-bg);color:var(--evt-fg);transition:transform .2s,box-shadow .2s}
@@ -1088,7 +1088,9 @@ function evTileHTML(e, o) {
       ${meta ? `<span class="evt-meta">${meta}</span>` : ""}
       ${e.organizer ? `<span class="evt-org">${esc(e.organizer)}</span>` : ""}
     </div>`;
-  const cls = `ev-card ev-tile t-${tone}${o.feat ? " ev-feat" : ""}${o.small ? " ev-small" : ""}${o.reveal === false ? "" : " reveal"}`;
+  // doppelt breit: der hervorgehobene nächste Termin und alle mehrtägigen Veranstaltungen
+  const wide = !o.small && (o.feat || (iso && end && end > iso));
+  const cls = `ev-card ev-tile t-${tone}${wide ? " ev-feat" : ""}${o.small ? " ev-small" : ""}${o.reveal === false ? "" : " reveal"}`;
   return o.href
     ? `<a class="${cls}" href="${esc(o.href)}">${inner}</a>`
     : `<article class="${cls}" data-evidx="${o.idx}" role="button" tabindex="0" aria-label="${esc(e.name)} – Details ansehen">${inner}</article>`;
