@@ -416,28 +416,48 @@ html{-webkit-text-size-adjust:100%}
 }
 .bk-modal .grab{display:none}
 /* ---- Events grid, date badges, gallery preview ---- */
-.ev-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:24px}
+.ev-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:20px}
 .ev-grid-past{grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:16px;margin-top:16px}
-.ev-card{background:var(--surface);border:1px solid var(--line);border-radius:18px;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;transition:transform .18s,box-shadow .18s;box-shadow:var(--shadow)}
-.ev-card:hover{transform:translateY(-4px);box-shadow:0 22px 40px -22px rgba(0,0,0,.35)}
-.ev-card:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.ev-img{position:relative;height:190px;background-size:cover;background-position:center;background-color:#dfe5de}
-.ev-date{position:absolute;top:12px;left:12px;background:var(--accent);color:#fff;border-radius:13px;padding:8px 11px;text-align:center;line-height:1;box-shadow:0 8px 18px -8px rgba(0,0,0,.55);min-width:54px}
-.ev-date .d{display:block;font-size:25px;font-weight:800}
-.ev-date .m{display:block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;margin-top:4px}
-.ev-date .y{display:block;font-size:10px;font-weight:600;opacity:.82;margin-top:2px;letter-spacing:.04em}
-.ev-date-text{padding:9px 13px}
-.ev-date-text .m{font-size:13px;letter-spacing:.02em;text-transform:none}
-.ev-type{position:absolute;bottom:12px;right:12px;background:rgba(12,20,15,.66);color:#fff;font-size:12px;font-weight:600;padding:5px 11px;border-radius:20px;backdrop-filter:blur(3px)}
-.ev-cbody{padding:16px 18px 18px;display:flex;flex-direction:column;gap:7px;flex:1}
-.ev-cbody h3{margin:0;font-size:19px;line-height:1.25}
-.ev-when{color:var(--accent);font-weight:700;font-size:13.5px}
-.ev-desc{color:var(--muted);font-size:14.5px;margin:0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.ev-meta{display:flex;flex-wrap:wrap;gap:7px;margin-top:2px}
-.ev-open{margin-top:auto;color:var(--accent);font-weight:700;font-size:13.5px}
-.ev-small{opacity:.7;filter:grayscale(.4);box-shadow:none}
-.ev-small:hover{opacity:1;filter:none}
-.ev-small .ev-img{height:120px}
+/* Terminkacheln im Poster-Look: Farbfläche, großes Datum, Vereinslogo groß & transparent im Hintergrund */
+.ev-tile{--evt-bg:#e9dcff;--evt-fg:#2a124f;--evt-line:rgba(0,0,0,.28);position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;gap:18px;min-height:340px;padding:26px;border-radius:28px;cursor:pointer;text-decoration:none;background:var(--evt-bg);color:var(--evt-fg);transition:transform .2s,box-shadow .2s}
+.ev-tile:hover{transform:translateY(-4px);box-shadow:0 26px 44px -26px rgba(0,0,0,.45);color:var(--evt-fg)}
+.ev-tile:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.t-orange{--evt-bg:#ff5a1f;--evt-fg:#fff;--evt-line:rgba(255,255,255,.6)}
+.t-lila{--evt-bg:#e9dcff;--evt-fg:#2a124f}
+.t-gelb{--evt-bg:#ffe14d;--evt-fg:#2b2300}
+.t-eis{--evt-bg:#d7ecff;--evt-fg:#0b2a4a}
+.t-dunkel{--evt-bg:#151515;--evt-fg:#fff;--evt-line:rgba(255,255,255,.45)}
+.t-rot{--evt-bg:#ffd4d4;--evt-fg:#4a0b0b}
+.t-gruen{--evt-bg:#c9f0d6;--evt-fg:#0d3a1f}
+.t-navy{--evt-bg:#0b1f4d;--evt-fg:#fff;--evt-line:rgba(255,255,255,.5)}
+.t-photo{--evt-bg:#1c2420;--evt-fg:#fff;--evt-line:rgba(255,255,255,.6)}
+.evt-photo{position:absolute;inset:0;z-index:-2;background-size:cover;background-position:center;transition:transform .6s}
+.t-photo::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(0,0,0,.42) 0%,rgba(0,0,0,.06) 38%,rgba(0,0,0,.76) 100%)}
+.evt-wm{position:absolute;z-index:-1;pointer-events:none;user-select:none;top:-12%;right:-26%;width:86%;height:auto;opacity:.14;transition:transform .6s}
+.ev-tile:hover .evt-wm,.ev-tile:hover .evt-photo{transform:scale(1.04)}
+.k-color{opacity:.3}
+.k-white{filter:invert(1);opacity:.12}
+.k-raw{mix-blend-mode:multiply;opacity:.22}
+.t-orange .k-ink,.t-dunkel .k-ink,.t-navy .k-ink{filter:invert(1);opacity:.22}
+.t-orange .k-white,.t-dunkel .k-white,.t-navy .k-white{filter:none;opacity:.22}
+.t-dunkel .k-color,.t-navy .k-color{opacity:.36}
+.evt-wm-txt{width:auto;top:-6%;right:-5%;font-family:ui-serif,Georgia,"Iowan Old Style",Palatino,serif;font-size:180px;font-weight:700;line-height:.85;letter-spacing:-.05em;opacity:.1}
+.evt-wm-mtn{width:78%;opacity:.1}.evt-wm-mtn svg{display:block;width:100%;height:auto}
+.evt-date{display:flex;flex-direction:column;line-height:.9}
+.evt-date .d{font-family:ui-serif,Georgia,"Iowan Old Style","Palatino Linotype",Palatino,serif;font-size:66px;font-weight:600;letter-spacing:-.04em}
+.evt-date .m{font-size:12.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;margin-top:9px}
+.evt-date .y{font-size:12px;font-weight:600;opacity:.75;margin-top:4px;letter-spacing:.06em}
+.evt-body{margin-top:auto;display:flex;flex-direction:column;gap:7px}
+.evt-type{align-self:flex-start;font-size:11.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;padding:5px 11px;border-radius:999px;border:1px solid var(--evt-line)}
+.ev-tile h3{margin:0;font-size:25px;line-height:1.1;color:inherit}
+.evt-meta{font-size:14px;font-weight:500;opacity:.92}
+.evt-org{font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.72}
+@media(min-width:700px){.ev-feat{grid-column:span 2;min-height:400px;padding:38px}.ev-feat .evt-date .d{font-size:108px}.ev-feat h3{font-size:42px;max-width:18ch}.ev-feat .evt-wm{width:58%;right:-5%;top:-16%}.ev-feat .evt-wm-txt{width:auto;font-size:300px}}
+.ev-small{min-height:230px;padding:20px;border-radius:22px;filter:grayscale(.55);opacity:.8}
+.ev-small:hover{filter:none;opacity:1}
+.ev-small .evt-date .d{font-size:42px}.ev-small h3{font-size:19px}.ev-small .evt-meta{font-size:13px}.ev-small .evt-org{display:none}
+@media(max-width:680px){.ev-tile{min-height:300px;padding:22px;border-radius:24px}.evt-date .d{font-size:56px}.ev-tile h3{font-size:23px}}
+@media(prefers-reduced-motion:reduce){.ev-tile,.evt-wm,.evt-photo{transition:none}.ev-tile:hover,.ev-tile:hover .evt-wm,.ev-tile:hover .evt-photo{transform:none}}
 .ev-img-logo{display:flex;align-items:center;justify-content:center;overflow:hidden}
 .ev-img-logo::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 45%,rgba(255,255,255,.22),transparent 62%);pointer-events:none}
 .ev-logo{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;width:auto;height:72%;max-height:140px;aspect-ratio:1;background:#fff;border-radius:22px;padding:12px;box-shadow:0 16px 34px -16px rgba(0,0,0,.6),0 0 0 6px rgba(255,255,255,.14)}
@@ -461,11 +481,6 @@ html{-webkit-text-size-adjust:100%}
 #ev-desc{white-space:pre-line}
 @media (max-width:720px){.ev-logo-hero.ev-logo-wide{height:110px;max-width:100%}}
 @media (max-width:720px){.ev-hero-wrap{flex-direction:column-reverse;align-items:flex-start;gap:16px}.ev-logo-hero{height:96px;padding:10px;border-radius:18px}.ev-logo-hero.ev-logo-txt{min-height:80px;min-width:110px}}
-.ev-small .ev-cbody{padding:12px 14px}
-.ev-small .ev-cbody h3{font-size:16px}
-.ev-small .ev-desc{-webkit-line-clamp:2;font-size:13.5px}
-.ev-small .ev-date{min-width:44px;padding:5px 8px}
-.ev-small .ev-date .d{font-size:19px}
 .ev-past-head{margin-top:54px;border-top:1px solid var(--line);padding-top:30px}
 .ev-past-head h2{margin:0 0 4px}
 .ev-bigdate{font-size:17px;font-weight:700;color:var(--accent);margin:2px 0 10px}
@@ -1002,6 +1017,81 @@ function evVisual(e) {
   const logo = evLogoHTML(e);
   if (logo) return { cls: " ev-img-logo", style: `background-image:${gradientFor(e.organizer || e.name || "v")}`, inner: logo };
   return { cls: "", style: imgStyle(e.image, e.name), inner: "" };
+}
+
+// ---- Terminkacheln im Poster-Look ------------------------------------------------------------------
+// Kräftige Farbfläche, großes Datum, das Vereinslogo freigestellt, groß und leicht transparent als
+// Hintergrund (rechts oben angeschnitten). Eigene Veranstaltungsfotos füllen die Kachel ganz.
+// Freigestellte Fassungen bekannter Logos (public/vereinslogos/frei): ink = einfarbig schwarz
+// (auf dunklen Kacheln weiß gefiltert), color = farbig ohne Hintergrund, white = weiß.
+// Unbekannte Logos werden per mix-blend-mode "multiply" auf hellen Kacheln eingeblendet (weißer Grund verschwindet).
+const EV_FREI = {
+  "https://funkenzunftgaschurn.com/images/logo.png": ["/vereinslogos/frei/funkenzunft.png", "ink"],
+  "https://static.wixstatic.com/media/899147_e0630a241346468cac24a1ebb9e68800~mv2.png": ["/vereinslogos/frei/wsv-st-gallenkirch.png", "color"],
+  "/vereinslogos/latschasorri-logo.png": ["/vereinslogos/frei/latschasorri.png", "color"],
+  "/vereinslogos/scs-partenen-logo.png": ["/vereinslogos/frei/scs-partenen.png", "ink"],
+  "/vereinslogos/montafon27-logo.png": ["/vereinslogos/frei/montafon27.png", "white"],
+};
+const EV_TONES = ["orange", "lila", "gelb", "eis", "dunkel", "rot", "gruen"];
+function evMark(e) {
+  const src = e.image && isLogoImg(e.image) ? e.image : e.logo || "";
+  if (src) {
+    const f = EV_FREI[src];
+    return f ? { src: f[0], kind: f[1] } : { src: pimg(src), kind: "raw" };
+  }
+  if (e.organizer) return { kind: "txt", txt: evInitials(e.organizer) };
+  return { kind: "mtn" };
+}
+function evTileHTML(e, o) {
+  o = o || {};
+  const iso = e._iso !== undefined ? e._iso : dateISO(e.event_date) || parseGermanDate(e.date_text);
+  const end = e._end !== undefined ? e._end : dateISO(e.event_end_date);
+  const extra = e._extra !== undefined ? e._extra : e.event_date ? e.date_text || "" : "";
+  const photo = e.image && e.image.length > 5 && !isLogoImg(e.image) ? e.image : "";
+  const mark = photo ? null : evMark(e);
+  let tone = "photo";
+  if (!photo) {
+    tone = o.feat ? (mark.kind === "raw" ? "orange" : "navy") : EV_TONES[(o.i || 0) % EV_TONES.length];
+    if (tone === "dunkel" && mark.kind === "raw") tone = "eis";
+  }
+  let day = "", sub = "", year = "";
+  if (iso) {
+    const b = bigDate(iso);
+    day = String(b.d);
+    year = b.y;
+    if (end && end > iso) {
+      const eb = bigDate(end);
+      day = b.d + "–" + eb.d;
+      sub = eb.m === b.m ? b.m : b.m + " – " + eb.m;
+      if (eb.y !== b.y) year = b.y + "/" + String(eb.y).slice(2);
+    } else {
+      const p = iso.split("-");
+      const wd = i18n.WEEKDAYS[i18n.getLang()][new Date(+p[0], +p[1] - 1, +p[2]).getDay()];
+      sub = b.m + (wd ? " · " + wd : "");
+    }
+  }
+  const wm = photo
+    ? `<span class="evt-photo" style="background-image:url('${esc(pimg(photo))}')"></span>`
+    : mark.src
+    ? `<img class="evt-wm k-${mark.kind}" src="${esc(mark.src)}" alt="" aria-hidden="true" loading="lazy" decoding="async">`
+    : mark.kind === "txt"
+    ? `<span class="evt-wm evt-wm-txt" aria-hidden="true">${esc(mark.txt)}</span>`
+    : `<span class="evt-wm evt-wm-mtn" aria-hidden="true">${MTN}</span>`;
+  const meta = [extra, e.location].filter(Boolean).map(esc).join(" · ");
+  const inner = `${wm}
+    <div class="evt-date">${
+      day ? `<span class="d">${esc(day)}</span><span class="m">${esc(sub)}</span><span class="y">${esc(year)}</span>` : e.date_text ? `<span class="m">${esc(e.date_text)}</span>` : ""
+    }</div>
+    <div class="evt-body">
+      ${e.type ? `<span class="evt-type">${esc(e.type)}</span>` : ""}
+      <h3>${esc(e.name)}</h3>
+      ${meta ? `<span class="evt-meta">${meta}</span>` : ""}
+      ${e.organizer ? `<span class="evt-org">${esc(e.organizer)}</span>` : ""}
+    </div>`;
+  const cls = `ev-card ev-tile t-${tone}${o.feat ? " ev-feat" : ""}${o.small ? " ev-small" : ""}${o.reveal === false ? "" : " reveal"}`;
+  return o.href
+    ? `<a class="${cls}" href="${esc(o.href)}">${inner}</a>`
+    : `<article class="${cls}" data-evidx="${o.idx}" role="button" tabindex="0" aria-label="${esc(e.name)} – Details ansehen">${inner}</article>`;
 }
 
 function brandMark(c, variant) {
@@ -1644,41 +1734,9 @@ function eventsPage(c, events, opts) {
     bg: gradientFor(e.organizer || e.name || "v"),
   }));
 
-  const badge = (e) => {
-    if (e._iso) {
-      const b = bigDate(e._iso);
-      let day = String(b.d);
-      if (e._end && e._end > e._iso) {
-        const eb = bigDate(e._end);
-        day = eb.m === b.m && eb.y === b.y ? b.d + "–" + eb.d : b.d + "–…";
-      }
-      return `<div class="ev-date"><span class="d">${day}</span><span class="m">${b.m}</span><span class="y">${b.y}</span></div>`;
-    }
-    return e.date_text ? `<div class="ev-date ev-date-text"><span class="m">${esc(e.date_text)}</span></div>` : "";
-  };
-  const evCard = (e, idx, small) => `
-  <article class="ev-card${small ? " ev-small" : ""} reveal" data-evidx="${idx}" role="button" tabindex="0" aria-label="${esc(e.name)} – Details ansehen">
-    <div class="ev-img${evVisual(e).cls}" style="${evVisual(e).style}">
-      ${evVisual(e).inner}
-      ${badge(e)}
-      ${e.type ? `<span class="ev-type">${esc(e.type)}</span>` : ""}
-    </div>
-    <div class="ev-cbody">
-      <h3>${esc(e.name)}</h3>
-      ${
-        whenLabel(e)
-          ? `<div class="ev-when">${esc(whenLabel(e))}${e._extra ? " · " + esc(e._extra) : ""}</div>`
-          : ""
-      }
-      <p class="ev-desc">${esc(e.description)}</p>
-      <div class="ev-meta">${e.location ? `<span class="chip">${icon("map-pin", { size: 14 })}${esc(e.location)}</span>` : ""}${
-    e.website ? `<span class="chip">${icon("globe", { size: 14 })}Website</span>` : ""
-  }</div>
-      <span class="ev-open">Details ansehen${icon("arrow-right", { size: 16, stroke: 2 })}</span>
-    </div>
-  </article>`;
-  const upHtml = upcoming.map((e, i) => evCard(e, i, false)).join("");
-  const pastHtml = past.map((e, i) => evCard(e, upcoming.length + i, true)).join("");
+  // Poster-Kacheln: der nächste Termin groß (2 Spalten), danach wechselnde Farben
+  const upHtml = upcoming.map((e, i) => evTileHTML(e, { idx: i, i, feat: i === 0 && upcoming.length > 2 })).join("");
+  const pastHtml = past.map((e, i) => evTileHTML(e, { idx: upcoming.length + i, i: i + 3, small: true })).join("");
   const success = opts.success
     ? `<div class="form-success">Danke! Deine Veranstaltung wurde eingereicht und erscheint nach kurzer Prüfung.</div>`
     : "";
@@ -4840,14 +4898,6 @@ app.post("/api/book", async (req, res, next) => {
 });
 
 // =================== SEO ROUTES ===================
-function seoEventCard(ev) {
-  const v = evVisual(ev);
-  return `<a class="card reveal" href="${eventHref(ev)}"><div class="card-img${v.cls}" style="${v.style}">${v.inner}${
-    ev.date_text ? `<span class="card-badge">${esc(ev.date_text)}</span>` : ""
-  }</div><div class="card-body"><h3>${esc(ev.name)}</h3><p class="desc">${esc(ev.description)}</p><div class="card-meta">${
-    ev.location ? `<span class="chip">${icon("map-pin", { size: 14 })}${esc(ev.location)}</span>` : ""
-  }${ev.type ? `<span class="chip">${esc(ev.type)}</span>` : ""}</div><span class="card-link">Mehr erfahren${icon("arrow-right", { size: 16, stroke: 2 })}</span></div></a>`;
-}
 // German originals live in i18n.js (SX.faq1_q …) so they exist in all three languages.
 function defaultAccFaqs() {
   return [1, 2, 3].map((n) => ({ q: i18n.sx("faq" + n + "_q"), a: i18n.sx("faq" + n + "_a") }));
@@ -5075,7 +5125,7 @@ app.get("/veranstaltungen/:slug", async (req, res, next) => {
     const related = SEO_EVENT_TOPICS.filter((x) => x.slug !== topic.slug).map((x) => ({ href: "/veranstaltungen/" + x.slug, label: i18n.seoLabel("event", x, "label") }));
     const body = `
     <section class="page-hero"><div class="container">${breadcrumbsHTML(trail)}<div class="eyebrow">Veranstaltungen</div><h1>${esc(h1)}</h1><p>${esc(ti)}</p></div></section>
-    <section class="section" style="padding-top:40px"><div class="container"><div class="grid">${items.map(seoEventCard).join("") || '<div class="no-results">Aktuell keine Einträge – schau bald wieder vorbei.</div>'}</div></div></section>
+    <section class="section" style="padding-top:40px"><div class="container"><div class="ev-grid">${items.map((e, i) => evTileHTML(e, { i, href: eventHref(e) })).join("") || '<div class="no-results">Aktuell keine Einträge – schau bald wieder vorbei.</div>'}</div></div></section>
     ${relatedHTML("Weitere Veranstaltungen", related)}`;
     res.send(layout({ title, active: "/veranstaltungen", body, content: c, seo: { canonical: absUrl(req, "/veranstaltungen/" + req.params.slug), description, keywords: i18n.sx("event_keywords", vars), jsonLd: [breadcrumbJsonLd(req, trail)], robots: items.length ? "index,follow" : "noindex,follow" } }));
   } catch (e) { next(e); }
