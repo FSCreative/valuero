@@ -3271,6 +3271,9 @@ app.use((req, res, next) => {
   next();
 });
 
+// Vereinslogos (vom Gastgeber geliefert bzw. offizielle Veranstaltungslogos) – eigene Dateien unter public/vereinslogos
+app.use("/vereinslogos", express.static(require("path").join(__dirname, "public", "vereinslogos"), { maxAge: "30d", index: false }));
+
 // ---- Same-origin image proxy (DSGVO) --------------------------------------
 // Partner photos live on third-party hosts (Wix, Unsplash). Embedding them
 // directly would send every visitor's IP to those hosts. Instead we fetch them
