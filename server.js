@@ -1903,6 +1903,7 @@ function shell({ title, active, body, pendingCount }) {
       ${link("/admin/unterkuenfte", "Unterkünfte", 0, "bed-double")}
       ${link("/admin/gastronomie", "Gastronomie", 0, "utensils")}
       ${link("/admin/veranstaltungen", "Veranstaltungen", pendingCount, "calendar-days")}
+      ${link("/admin/vereinstermine", "Vereins-Termine", 0, "calendar-range")}
       ${link("/admin/webdesign", "Webdesign", 0, "palette")}
       ${link("/admin/uebersetzungen", "Übersetzungen", 0, "globe")}
     </nav>
@@ -5259,6 +5260,8 @@ app.post("/admin/webdesign", async (req, res, next) => {
   }
 });
 registerTranslationAdmin(); // Funktionsdeklaration weiter unten (gehoistet)
+// Vereins-Termine: jeden Montag die Termin-Seiten der Vereine im Hochmontafon lesen (Admin unter /admin/vereinstermine)
+const vereinstermine = require("./vereinstermine")({ app, db, shell, pendingCount, esc, anthropic: () => atAnthropic() });
 
 // ---- 404 + error ----
 app.use(async (req, res) => {
@@ -5491,6 +5494,7 @@ function start() {
       syncPartnerListings();
       setInterval(syncPartnerListings, 60 * 60 * 1000);
       startAutoTranslate();
+      vereinstermine.start();
     })
     .catch((e) => {
       console.error("DB-Init fehlgeschlagen:", e);
