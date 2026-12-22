@@ -70,7 +70,13 @@ function similar(a, b) {
   const B = new Set(y.split(" ").filter((w) => w.length > 2));
   if (!A.size || !B.size) return false;
   let same = 0;
-  for (const w of A) if (B.has(w) || [...B].some((v) => (w.length >= 5 && v.includes(w)) || (v.length >= 5 && w.includes(v)))) same++;
+  // gleiches Wort, Wortteil (umzug ⊂ narrenumzug) oder gleiches Wortende ab 5 Buchstaben (faschingsumzug ~ narrenumzug)
+  const tail = (w, v) => {
+    let n = 0;
+    while (n < w.length && n < v.length && w[w.length - 1 - n] === v[v.length - 1 - n]) n++;
+    return n;
+  };
+  for (const w of A) if (B.has(w) || [...B].some((v) => (w.length >= 5 && v.includes(w)) || (v.length >= 5 && w.includes(v)) || tail(w, v) >= 5)) same++;
   return same / Math.min(A.size, B.size) >= 0.6;
 }
 const sourceKey = (sourceId, date, name) => crypto.createHash("sha1").update(`${sourceId}|${date}|${norm(name)}`).digest("hex").slice(0, 32);
