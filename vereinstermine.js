@@ -44,7 +44,12 @@ const LOGOS = {
   "WSV St. Gallenkirch": "https://static.wixstatic.com/media/899147_e0630a241346468cac24a1ebb9e68800~mv2.png",
   "Ortsfeuerwehr Gortipohl": "https://feuerwehrfest27.at/logo-full.png",
   "Tennisclub St. Gallenkirch-Gortipohl": "https://tc-stgallenkirch.weebly.com/uploads/5/2/8/9/52896879/139545278.png",
+  // vom Gastgeber geliefert, auf valuero.at abgelegt (public/vereinslogos)
+  "Schiclub Silvretta Partenen": "/vereinslogos/scs-partenen-logo.png",
+  "Partener Latschasorri": "/vereinslogos/latschasorri-logo.png",
 };
+// Bilder für bestimmte Veranstaltungen (Name enthält …), solange der Termin kein eigenes Bild hat
+const EVENT_IMAGES = [["%Weltmeisterschaft%2027%", "/vereinslogos/montafon27-logo.png"]];
 const NOT_LOGO = /sponsor|partner|werbung|bank|raiffeisen|hypo|sparkasse|versicherung|brauerei|bau[_-]|logo[_-]?(bau|bank)|facebook|instagram|youtube|whatsapp|website-start|jimdo|wix-|weebly|clubdesk|cm4all|favicon\.ico/i;
 
 // ---------- Datum ----------
@@ -326,6 +331,7 @@ module.exports = function setupVereinstermine({ app, db, shell, pendingCount, es
   }
   // Logo und Veranstalter der Quelle an ihre Termine weitergeben (auch nach Änderungen im Admin)
   async function syncEventOrg() {
+    for (const [like, img] of EVENT_IMAGES) await db.query("UPDATE events SET image=$2 WHERE coalesce(image,'')='' AND name ILIKE $1", [like, img]);
     const src = (await db.query("SELECT id, name, logo FROM event_sources")).rows;
     for (const s of src) {
       await db.query("UPDATE events SET logo=$2, organizer=$3 WHERE source_id=$1 AND org_own IS NOT FALSE AND (coalesce(logo,'')<>$2 OR coalesce(organizer,'')<>$3)", [s.id, s.logo || "", s.name]);
@@ -576,7 +582,7 @@ module.exports = function setupVereinstermine({ app, db, shell, pendingCount, es
               <div class="fr"><label>Name</label><input name="name" value="${esc(s.name)}" required maxlength="120"></div>
               <div class="fr"><label>Adresse(n) der Termin-Seite – eine pro Zeile</label><textarea name="url" rows="3" required>${esc(String(s.url).split(/\s+/).join("\n"))}</textarea></div>
               <div class="fr"><label>Ort</label><input name="location" value="${esc(s.location || "")}" maxlength="80"></div>
-              <div class="fr"><label>Vereinslogo (Bild-Adresse) – erscheint bei Terminen ohne eigenes Bild</label><input name="logo" value="${esc(s.logo || "")}" maxlength="500" placeholder="https://…/logo.png"></div>
+              <div class="fr"><label>Vereinslogo (Bild-Adresse) – erscheint bei Terminen ohne eigenes Bild</label><input name="logo" value="${esc(s.logo || "")}" maxlength="500" placeholder="https://…/logo.png oder /vereinslogos/….png"></div>
               <label style="display:inline-flex;gap:8px;align-items:center;width:auto"><input type="checkbox" name="active" value="1" ${s.active ? "checked" : ""} style="width:auto;margin:0"> aktiv</label>
               <div class="form-actions"><button class="btn btn-primary" type="submit">Speichern</button></div>
             </form>
@@ -654,7 +660,7 @@ module.exports = function setupVereinstermine({ app, db, shell, pendingCount, es
           url,
           String(req.body.location || "").trim().slice(0, 80),
           req.body.active === "1",
-          /^https?:\/\/\S+$/i.test(String(req.body.logo || "").trim()) ? String(req.body.logo).trim().slice(0, 500) : "",
+          /^(https?:\/\/\S+|\/[\w\-./]+)$/i.test(String(req.body.logo || "").trim()) ? String(req.body.logo).trim().slice(0, 500) : "",
         ]);
       await syncEventOrg();
       res.redirect("/admin/vereinstermine");
