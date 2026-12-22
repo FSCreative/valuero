@@ -438,6 +438,29 @@ html{-webkit-text-size-adjust:100%}
 .ev-small{opacity:.7;filter:grayscale(.4);box-shadow:none}
 .ev-small:hover{opacity:1;filter:none}
 .ev-small .ev-img{height:120px}
+.ev-img-logo{display:flex;align-items:center;justify-content:center;overflow:hidden}
+.ev-img-logo::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 45%,rgba(255,255,255,.22),transparent 62%);pointer-events:none}
+.ev-logo{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;width:auto;height:72%;max-height:140px;aspect-ratio:1;background:#fff;border-radius:22px;padding:12px;box-shadow:0 16px 34px -16px rgba(0,0,0,.6),0 0 0 6px rgba(255,255,255,.14)}
+.ev-logo img{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;display:block}
+.ev-logo-txt{flex-direction:column;gap:5px;text-align:center;padding:10px 12px;aspect-ratio:auto;min-width:118px;max-width:62%;height:auto;min-height:96px}
+.ev-logo-txt b{font-size:30px;line-height:1;color:var(--accent);letter-spacing:.04em;font-weight:800}
+.ev-logo-txt small{font-size:11px;line-height:1.25;color:#4b5a52;font-weight:600}
+.ev-logo-wide{aspect-ratio:auto;height:70%;max-height:none;max-width:60%;padding:8px 10px}
+.ev-logo-wide img{height:100%;width:auto}
+.ev-small .ev-logo{height:70%;padding:8px;border-radius:16px}
+.ev-small .ev-logo-txt{min-height:0;min-width:90px}.ev-small .ev-logo-txt b{font-size:22px}.ev-small .ev-logo-txt small{display:none}
+.card-img.ev-img-logo{position:relative}
+.dt-gallery .main.ev-img-logo{position:relative;display:flex;align-items:center;justify-content:center}
+.ev-logo-lg{height:62%;max-height:220px;padding:18px;border-radius:28px}
+.ev-hero-wrap{display:flex;align-items:center;gap:32px;justify-content:space-between}
+.ev-hero-text{min-width:0;flex:1 1 auto}
+.ev-logo-hero{flex:0 0 auto;height:150px;max-height:none;padding:16px;border-radius:26px;background:#fff}
+.ev-logo-hero.ev-logo-txt{height:auto;min-height:130px;min-width:150px}
+.ev-logo-hero.ev-logo-wide{height:170px;max-width:320px}
+.ev-org{margin:8px 0 0;opacity:.9}
+#ev-desc{white-space:pre-line}
+@media (max-width:720px){.ev-logo-hero.ev-logo-wide{height:110px;max-width:100%}}
+@media (max-width:720px){.ev-hero-wrap{flex-direction:column-reverse;align-items:flex-start;gap:16px}.ev-logo-hero{height:96px;padding:10px;border-radius:18px}.ev-logo-hero.ev-logo-txt{min-height:80px;min-width:110px}}
 .ev-small .ev-cbody{padding:12px 14px}
 .ev-small .ev-cbody h3{font-size:16px}
 .ev-small .ev-desc{-webkit-line-clamp:2;font-size:13.5px}
@@ -961,6 +984,25 @@ function imgStyle(image, seed) {
     return `background-image:url('${esc(pimg(image))}')`;
   return `background-image:${gradientFor(seed || "v")}`;
 }
+// Bildbereich einer Veranstaltung: eigenes Veranstaltungsbild – sonst das Logo des Veranstalters (Verein) auf einer
+// hellen Karte vor dezentem Verlauf – sonst ein Namenszeichen des Vereins – sonst Farbverlauf
+const evInitials = require("./vereinstermine").initials;
+const isLogoImg = (u) => /logo/i.test(String(u || ""));
+function evLogoHTML(e, cls) {
+  if (e.image && isLogoImg(e.image)) return `<span class="ev-logo ev-logo-wide${cls ? " " + cls : ""}"><img src="${esc(pimg(e.image))}" alt="${esc(e.name || "")}" loading="lazy" decoding="async"></span>`;
+  if (e.logo) return `<span class="ev-logo${cls ? " " + cls : ""}"><img src="${esc(pimg(e.logo))}" alt="${esc("Logo " + (e.organizer || ""))}" loading="lazy" decoding="async"></span>`;
+  if (e.organizer) return `<span class="ev-logo ev-logo-txt${cls ? " " + cls : ""}" aria-hidden="true"><b>${esc(evInitials(e.organizer))}</b><small>${esc(e.organizer)}</small></span>`;
+  return "";
+}
+function evVisual(e) {
+  // Festlogo als Veranstaltungsbild (z. B. Bezirksfeuerwehrfest): ganz zeigen statt zuschneiden
+  if (e.image && /logo/i.test(e.image))
+    return { cls: " ev-img-logo", style: `background-image:${gradientFor(e.organizer || e.name || "v")}`, inner: `<span class="ev-logo ev-logo-wide"><img src="${esc(pimg(e.image))}" alt="${esc(e.name)}" loading="lazy" decoding="async"></span>` };
+  if (e.image && e.image.length > 5) return { cls: "", style: imgStyle(e.image, e.name), inner: "" };
+  const logo = evLogoHTML(e);
+  if (logo) return { cls: " ev-img-logo", style: `background-image:${gradientFor(e.organizer || e.name || "v")}`, inner: logo };
+  return { cls: "", style: imgStyle(e.image, e.name), inner: "" };
+}
 
 function brandMark(c, variant) {
   c = c || {};
@@ -1279,7 +1321,11 @@ function listingCard(item, isGastro) {
         ${item.location ? `<span class="chip">${icon("map-pin", { size: 14 })}${esc(item.location)}</span>` : ""}
         ${item.type ? `<span class="chip">${esc(item.type)}</span>` : ""}
       </div>
-      <div class="card-foot"><a class="card-link" href="${own}">Mehr erfahren${icon("arrow-right", { size: 16, stroke: 2 })}</a></div>
+      <div class="card-foot" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px"><a class="card-link" href="${own}">Mehr erfahren${icon("arrow-right", { size: 16, stroke: 2 })}</a>${
+        gastroLinks(item).order
+          ? `<a class="btn btn-primary" href="${esc(gastroLinks(item).order)}" target="_blank" rel="noopener" style="padding:8px 14px;font-size:14px">Jetzt bestellen</a>`
+          : ""
+      }</div>
     </div>
   </article>`;
   }
@@ -1592,7 +1638,10 @@ function eventsPage(c, events, opts) {
     website: safeUrl(e.website),
     dateLabel: whenLabel(e),
     dateText: e._extra,
-    images: [e.image].concat(parseGallery(e.gallery)).filter((u, i, a) => u && a.indexOf(u) === i).map(pimg),
+    images: [e.image].concat(parseGallery(e.gallery)).filter((u, i, a) => u && a.indexOf(u) === i && !isLogoImg(u)).map(pimg),
+    organizer: e.organizer || "",
+    logoHtml: evLogoHTML(e, "ev-logo-lg"),
+    bg: gradientFor(e.organizer || e.name || "v"),
   }));
 
   const badge = (e) => {
@@ -1609,7 +1658,8 @@ function eventsPage(c, events, opts) {
   };
   const evCard = (e, idx, small) => `
   <article class="ev-card${small ? " ev-small" : ""} reveal" data-evidx="${idx}" role="button" tabindex="0" aria-label="${esc(e.name)} – Details ansehen">
-    <div class="ev-img" style="${imgStyle(e.image, e.name)}">
+    <div class="ev-img${evVisual(e).cls}" style="${evVisual(e).style}">
+      ${evVisual(e).inner}
       ${badge(e)}
       ${e.type ? `<span class="ev-type">${esc(e.type)}</span>` : ""}
     </div>
@@ -1745,7 +1795,10 @@ function eventsPage(c, events, opts) {
     var e=EV[i];if(!e||!ov)return;
     var imgs=e.images||[];evImgs=imgs;evI=0;
     var main=document.getElementById('ev-main');
-    if(imgs.length){main.className='main';main.style.backgroundImage="url('"+imgs[0]+"')";}else{main.className='main noimg';main.style.backgroundImage='';}
+    main.innerHTML='';
+    if(imgs.length){main.className='main';main.style.backgroundImage="url('"+imgs[0]+"')";}
+    else if(e.logoHtml){main.className='main ev-img-logo';main.style.backgroundImage=e.bg;main.innerHTML=e.logoHtml;}
+    else{main.className='main noimg';main.style.backgroundImage='';}
     var th=document.getElementById('ev-thumbs');
     if(imgs.length>1){th.style.display='';th.innerHTML=imgs.map(function(u,k){return '<button type="button" class="th'+(k===0?' active':'')+'" data-i="'+k+'" aria-pressed="'+(k===0?'true':'false')+'" aria-label="'+T('Bild {n}',{n:k+1})+'" style="background-image:url(\\''+u+'\\')"></button>';}).join('');
       $$('#ev-thumbs .th').forEach(function(t){t.addEventListener('click',function(){showEvImg(+t.getAttribute('data-i'));});});
@@ -1753,7 +1806,7 @@ function eventsPage(c, events, opts) {
     document.getElementById('ev-title').textContent=e.name;
     document.getElementById('ev-date').textContent=e.dateLabel||'';
     document.getElementById('ev-meta').innerHTML=(e.type?'<span class="chip">'+esc(e.type)+'</span>':'')+(e.location?'<span class="chip">'+IC.pin+esc(e.location)+'</span>':'')+(e.dateText&&e.dateLabel!==e.dateText?'<span class="chip">'+IC.clock+esc(e.dateText)+'</span>':'');
-    document.getElementById('ev-desc').textContent=e.description||'';
+    document.getElementById('ev-desc').textContent=(e.description||'')+(e.organizer?'\\n\\n'+T('Veranstalter')+': '+e.organizer:'');
     document.getElementById('ev-actions').innerHTML=e.website?'<a class="btn btn-primary" href="'+esc(e.website)+'" target="_blank" rel="noopener">'+esc(T('Zur Veranstaltung'))+IC.ext+'</a>':'';
     evFocus=document.activeElement;
     ov.classList.add('open');ov.setAttribute('aria-hidden','false');document.body.style.overflow='hidden';
@@ -2600,6 +2653,43 @@ async function init() {
        WHERE lower(name) LIKE $1 AND lower(location) LIKE '%gaschurn%' AND coalesce(street,'')=''`,
       [like, street, zip, phone, order]
     );
+  // Pizzeria da Pietro (Partenen): Adresse, Telefon, Öffnungszeiten, Bestellen – Quelle kochdu.at (nur solange leer)
+  await query(
+    `UPDATE gastro SET street='Silvretta Str. 69a', zip='6794',
+       phone=CASE WHEN coalesce(phone,'')='' THEN '+43 5558 20080' ELSE phone END,
+       opening_hours=CASE WHEN coalesce(opening_hours,'')='' THEN $1 ELSE opening_hours END,
+       order_link=CASE WHEN coalesce(order_link,'')='' THEN 'https://www.kochdu.at/pizzeria-da-pietro' ELSE order_link END
+     WHERE lower(name) LIKE '%da pietro%' AND coalesce(street,'')=''`,
+    ["Di 11:30-21:00\nMi-So 11:30-13:30\nMi-So 17:30-21:00\nMo Ruhetag"]
+  );
+  // Neue Lokale einmalig anlegen (Merker in content: im Admin gelöschte Einträge kommen nicht wieder)
+  const once = async (key, fn) => {
+    const done = await query("SELECT 1 FROM content WHERE key=$1", [key]);
+    if (done.rows.length) return;
+    await fn();
+    await query("INSERT INTO content (key, value) VALUES ($1, '1') ON CONFLICT (key) DO NOTHING", [key]);
+  };
+  await once("seed_gastro_rumpelstilzchen", async () => {
+    const ex = await query("SELECT 1 FROM gastro WHERE lower(name) LIKE 'rumpelstilzchen%'");
+    if (ex.rows.length) return;
+    await query(
+      `INSERT INTO gastro (name, description, location, type, tags, link, image, street, zip, phone, opening_hours, order_link, sort)
+       VALUES ($1,$2,$3,$4,$5,'',$6,$7,$8,$9,$10,$11,50)`,
+      [
+        "Rumpelstilzchen",
+        "Döner, Pizza, Pide, Burger, Pasta und Salate an der Montafonerstraße in St. Gallenkirch – zum Abholen, bequem online bestellen über kochdu.",
+        "St. Gallenkirch",
+        "Imbiss",
+        "Döner, Pizza, Pide, Burger, Pasta, Salate, Abholung",
+        "https://www.kochdu.at/api/img?id=cmvgrhwwx00000xmu5riqk0bq&t=header&v=1797760834242",
+        "Montafonerstraße 36",
+        "6791",
+        "+43 660 1172760",
+        "Di-So 11:00-21:30\nMo Ruhetag",
+        "https://www.kochdu.at/rumpelstilzchen",
+      ]
+    );
+  });
 }
 
 // Normalize a Wix media URL to a light, consistently-sized card image.
@@ -3654,7 +3744,8 @@ function eventJsonLd(req, ev) {
     endDate: dateISO(ev.event_end_date) || undefined,
     eventStatus: "https://schema.org/EventScheduled",
     location: { "@type": "Place", name: ev.location || "Montafon", address: { "@type": "PostalAddress", addressLocality: ev.location || BIZ.city, addressRegion: BIZ.region, addressCountry: BIZ.country } },
-    image: absImg(req, ev.image) || undefined,
+    image: absImg(req, ev.image) || (ev.logo ? absImg(req, ev.logo) : "") || undefined,
+    organizer: ev.organizer ? { "@type": "Organization", name: ev.organizer, logo: ev.logo ? absImg(req, ev.logo) : undefined } : undefined,
     eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
     url: ev.website || absUrl(req, `/veranstaltung/${ev.id}/${slugify(ev.name)}`),
   };
@@ -4092,7 +4183,8 @@ function eventDetailPage(c, ev, req) {
   const extra = ev.event_date ? ev.date_text || "" : "";
   const dateLabel = iso ? formatRangeDE(iso, isoEnd) : ev.date_text || "";
   const termin = iso ? formatRangeDE(iso, isoEnd) + (extra ? ", " + extra : "") : ev.date_text || "";
-  const imgs = [ev.image].concat(parseGallery(ev.gallery)).filter((u, i, a) => u && a.indexOf(u) === i);
+  const imgs = [ev.image].concat(parseGallery(ev.gallery)).filter((u, i, a) => u && a.indexOf(u) === i && !isLogoImg(u));
+  const orgLogo = !imgs.length ? evLogoHTML(ev, "ev-logo-hero") : "";
   const gallery = imgs.length
     ? `<div class="dg-main" style="${imgStyle(imgs[0], ev.name)};max-width:820px;margin-bottom:14px" id="edg-main"></div>` +
       (imgs.length > 1
@@ -4116,11 +4208,15 @@ function eventDetailPage(c, ev, req) {
       : "";
   const body = `
   <section class="page-hero">
-    <div class="container">
+    <div class="container${orgLogo ? " ev-hero-wrap" : ""}">
+      <div class="ev-hero-text">
       ${breadcrumbsHTML(trail)}
       <div class="eyebrow">${esc(ev.type || "Veranstaltung")}${dateLabel ? " · " + esc(dateLabel) : ""}</div>
       <h1>${esc(ev.name)}</h1>
       ${ev.location ? `<p class="ev-loc">${icon("map-pin", { size: 19 })}<span>${esc(ev.location)}</span></p>` : ""}
+      ${ev.organizer ? `<p class="ev-org">${esc(i18n.t("Veranstalter"))}: <strong>${esc(ev.organizer)}</strong></p>` : ""}
+      </div>
+      ${orgLogo}
     </div>
   </section>
   <section class="section" style="padding-top:26px"><div class="container">
@@ -4742,7 +4838,8 @@ app.post("/api/book", async (req, res, next) => {
 
 // =================== SEO ROUTES ===================
 function seoEventCard(ev) {
-  return `<a class="card reveal" href="${eventHref(ev)}"><div class="card-img" style="${imgStyle(ev.image, ev.name)}">${
+  const v = evVisual(ev);
+  return `<a class="card reveal" href="${eventHref(ev)}"><div class="card-img${v.cls}" style="${v.style}">${v.inner}${
     ev.date_text ? `<span class="card-badge">${esc(ev.date_text)}</span>` : ""
   }</div><div class="card-body"><h3>${esc(ev.name)}</h3><p class="desc">${esc(ev.description)}</p><div class="card-meta">${
     ev.location ? `<span class="chip">${icon("map-pin", { size: 14 })}${esc(ev.location)}</span>` : ""
