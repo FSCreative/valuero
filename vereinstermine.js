@@ -1,7 +1,7 @@
 // Vereins-Termine: Jeden Montag früh liest VALUERO die Websites der Vereine im Hochmontafon
 // (Gaschurn, Partenen, St. Gallenkirch, Gortipohl, Gargellen) und übernimmt neue, öffentliche
 // Termine in die Veranstaltungen.
-// - Quellen pflegt der Admin unter /admin/vereinstermine (Name, Adresse(n) der Termin-Seite, Ort, aktiv)
+// - Quellen pflegt der Admin unter admin.valuero.at → valuero.at → Vereine (Name, Adresse(n) der Termin-Seite, Ort, aktiv)
 // - Gelesen werden HTML-Seiten (inkl. eingebetteter JSON-Daten), JSON-Schnittstellen, Termin-Bilder und PDFs
 // - Claude zieht daraus nur öffentliche Termine ab heute (keine Proben, Trainings, Sitzungen)
 // - jede Quelle/Datum/Name nur einmal (source_key); Termine, die es schon gibt (gleiches Datum, ähnlicher Name), werden übersprungen
@@ -677,7 +677,7 @@ module.exports = function setupVereinstermine({ app, db, shell, pendingCount, es
     }
   });
 
-  return { start, runAll, runSource, saveEvents, init };
+  return { start, runAll, runSource, saveEvents, init, getSetting, setSetting, syncEventOrg, isRunning: () => !!running };
 };
 module.exports.readHtml = readHtml;
 module.exports.similar = similar;

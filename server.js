@@ -4414,7 +4414,7 @@ async function notifyNewEvent(ev) {
     ``,
     ev.description || "",
     ``,
-    `→ Freigeben im Admin: https://www.valuero.at/admin/veranstaltungen`,
+    `→ Freigeben im Admin: https://admin.valuero.at/admin/valuero?bereich=termine`,
   ].join("\n");
 
   const user = (process.env.SMTP_USER || "simon@fs-creative.at").trim();
@@ -5209,6 +5209,9 @@ app.get("/veranstaltung/:id/:slug?", async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+// Verwaltet wird alles in admin.valuero.at (Schnittstelle: adminapi.js) – alte Adressen leiten dorthin weiter
+app.use("/admin", require("./adminapi").redirectOldAdmin);
+
 // =================== ADMIN AUTH ===================
 app.get("/admin/login", (req, res) => {
   if (auth.isAuthed(req)) return res.redirect("/admin");
@@ -5414,6 +5417,8 @@ app.post("/admin/webdesign", async (req, res, next) => {
 registerTranslationAdmin(); // Funktionsdeklaration weiter unten (gehoistet)
 // Vereins-Termine: jeden Montag die Termin-Seiten der Vereine im Hochmontafon lesen (Admin unter /admin/vereinstermine)
 const vereinstermine = require("./vereinstermine")({ app, db, shell, pendingCount, esc, anthropic: () => atAnthropic() });
+// Verwaltung über admin.valuero.at (Server-zu-Server, VALUERO_SYNC_TOKEN)
+require("./adminapi")({ app, db, KIND, valuesFor, pimg, parseGallery, dateISO, FEATURE_CATEGORIES, platform, i18n, vereine: vereinstermine, canTranslate: () => atAnthropic() });
 
 // ---- 404 + error ----
 app.use(async (req, res) => {
