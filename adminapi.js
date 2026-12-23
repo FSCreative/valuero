@@ -31,7 +31,7 @@ const BEREICH = { lokale: "gastronomie", termine: "veranstaltungen", unterkuenft
 const GEHEIM = ["api_key", "beds24_token"]; // nie ausgeben, nur „hinterlegt ja/nein“
 const STATUS = ["approved", "pending", "rejected"];
 
-module.exports = function setupAdminApi({ app, db, KIND, valuesFor, pimg, parseGallery, dateISO, FEATURE_CATEGORIES, platform, i18n, vereine, canTranslate }) {
+module.exports = function setupAdminApi({ app, db, KIND, valuesFor, pimg, parseGallery, dateISO, FEATURE_CATEGORIES, platform, i18n, vereine, zeiten, canTranslate }) {
   const r = express.Router();
   const fail = (status, message) => Object.assign(new Error(message), { status });
   const nr = (v) => {
@@ -205,6 +205,28 @@ module.exports = function setupAdminApi({ app, db, KIND, valuesFor, pimg, parseG
   }));
   r.delete("/vereine/:id", h(async (req) => {
     await db.query("DELETE FROM event_sources WHERE id=$1", [nr(req.params.id)]);
+    return {};
+  }));
+
+  // ---------- Öffnungszeiten der Lokale (wöchentliche Suche) ----------
+  r.get("/oeffnungszeiten", h(async () => ({
+    eintraege: await zeiten.stand(),
+    auto: (await vereine.getSetting("oeffnungszeiten_auto", "0")) === "1",
+    letzterLauf: await vereine.getSetting("oeffnungszeiten_last_run", ""),
+    laeuft: zeiten.isRunning(),
+    bereit: !!canTranslate(),
+  })));
+  r.put("/oeffnungszeiten/einstellungen", h(async (req) => {
+    await vereine.setSetting("oeffnungszeiten_auto", req.body && req.body.auto ? "1" : "0");
+    return {};
+  }));
+  r.post("/oeffnungszeiten/abrufen", h(async () => {
+    if (!canTranslate()) throw fail(400, "Die automatische Suche ist auf valuero.at gerade nicht eingerichtet.");
+    zeiten.runAll("von Hand").catch((e) => console.error("Öffnungszeiten:", e.message));
+    return { laeuft: true };
+  }));
+  r.post("/oeffnungszeiten/:id/:was(uebernehmen|verwerfen)", h(async (req) => {
+    if (!(await zeiten[req.params.was](nr(req.params.id), String((req.body && req.body.vorschlag) || "")))) throw fail(409, "Dieser Vorschlag ist nicht mehr aktuell. Bitte die Seite neu laden.");
     return {};
   }));
 

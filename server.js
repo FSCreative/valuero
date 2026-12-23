@@ -1,6 +1,7 @@
 // VALUERO — gebündelte App (öffentliche Website + Admin-CMS). Auto-generiert.
 const i18n = require("./i18n");
 const bookingUi = require("./booking-ui");
+const spamschutz = require("./spamschutz");
 // Einheitliches Linien-Icon-Set (Lucide-Pfade, Inline-SVG, currentColor) – siehe icons.js.
 const ICONS = require("./icons");
 const icon = ICONS.icon;
@@ -1776,6 +1777,7 @@ function eventsPage(c, events, opts) {
       </div>
       ${success}
       <form class="form-wrap reveal" method="POST" action="/veranstaltungen/einreichen" id="evform">
+        ${spamschutz.felder()}
         <div class="form-row">
           <label>Veranstaltungsname *</label>
           <input name="name" required maxlength="120">
@@ -1829,7 +1831,8 @@ function eventsPage(c, events, opts) {
           )} senden.</span>
         </div>
         <p class="form-note" style="margin-bottom:14px">Mit dem Absenden stimmst du zu, dass wir deine Angaben zur Prüfung und Veröffentlichung der Veranstaltung verarbeiten. Details in unserer <a href="/datenschutz" class="accent">Datenschutzerklärung</a>. Bitte nur Bilder einreichen, an denen du die Rechte hast.</p>
-        <button class="btn btn-primary" type="submit">Einreichen</button>
+        <div class="msg err" id="everr" role="alert"${opts.fehler ? "" : " hidden"} style="margin-bottom:14px">${esc(opts.fehler || "")}</div>
+        <button class="btn btn-primary" type="submit" id="evsend">Einreichen</button>
       </form>
     </div>
   </section>
@@ -1894,6 +1897,22 @@ function eventsPage(c, events, opts) {
   }
   function addFile(file){var r=new FileReader();r.onload=function(ev){var img=new Image();img.onload=function(){var max=1400,w=img.width,h=img.height;if(w>max){h=h*max/w;w=max;}var cv=document.createElement('canvas');cv.width=w;cv.height=h;cv.getContext('2d').drawImage(img,0,0,w,h);pics.push(cv.toDataURL('image/jpeg',0.82));sync();};img.src=ev.target.result;};r.readAsDataURL(file);}
   if(f){f.addEventListener('change',function(){Array.prototype.forEach.call(f.files,addFile);f.value='';});}
+
+  // ---- Absenden: Rückmeldung direkt im Formular, damit bei einer Rückfrage nichts verloren geht ----
+  var form=document.getElementById('evform'),err=document.getElementById('everr'),send=document.getElementById('evsend');
+  if(form&&window.fetch){
+    var sendLabel=send.textContent;
+    var zeigen=function(m){err.textContent=T(m||'Das hat leider nicht geklappt. Bitte versuche es noch einmal.');err.hidden=false;send.disabled=false;send.textContent=sendLabel;err.scrollIntoView({block:'center',behavior:'smooth'});};
+    form.addEventListener('submit',function(e){
+      e.preventDefault();if(send.disabled)return;
+      err.hidden=true;send.disabled=true;send.textContent=T('Wird gesendet …');
+      form.elements.fs_k.value=form.elements.fs_t.value.split('').reverse().join('');
+      fetch(form.getAttribute('action'),{method:'POST',headers:{accept:'application/json'},body:new URLSearchParams(new FormData(form))})
+        .then(function(r){return r.json().catch(function(){return{}})})
+        .then(function(d){if(d.ok)location.href=(window.__BASE||'')+'/veranstaltungen?ok=1#einreichen';else zeigen(d.error);})
+        .catch(function(){zeigen();});
+    });
+  }
 })();
 </script>`;
   return layout({
@@ -4385,7 +4404,8 @@ app.get("/veranstaltungen", async (req, res, next) => {
         })
         .map((ev) => eventJsonLd(req, ev)),
     };
-    res.send(V.eventsPage(c, items, { success: req.query.ok === "1" }));
+    res.set("Cache-Control", "no-store"); // das Formular trägt einen einmaligen Zeitstempel
+    res.send(V.eventsPage(c, items, { success: req.query.ok === "1", fehler: req.query.fehler === "1" ? spamschutz.NEU_LADEN : "" }));
   } catch (e) {
     next(e);
   }
@@ -4435,15 +4455,24 @@ async function notifyNewEvent(ev) {
 
 app.post("/veranstaltungen/einreichen", async (req, res, next) => {
   try {
-    const b = req.body;
-    if (!b.name || !b.description) return res.redirect("/veranstaltungen#einreichen");
+    const b = req.body || {};
+    const json = /application\/json/.test(String(req.get("accept") || ""));
+    const nein = (error, status = 400) => (json ? res.status(status).json({ ok: false, error }) : res.redirect("/veranstaltungen?fehler=1#einreichen"));
+    // Schutz vor Bots (spamschutz.js): abgelehnte Einsendungen werden weder gespeichert noch per Mail gemeldet
+    if (spamschutz.zuVieleAnfragen(req, "termin", 12)) return nein(spamschutz.ZU_VIELE, 429);
+    const falsch = spamschutz.pruefeFormular(b) || spamschutz.pruefeVeranstaltung(b, platform.todayVienna());
+    if (falsch) return nein(falsch);
+    const doppelt = (await db.query("SELECT 1 FROM events WHERE lower(name)=lower($1) AND event_date=$2 AND status<>'rejected' LIMIT 1", [String(b.name).trim().slice(0, 160), b.event_date])).rows.length;
+    if (doppelt) return nein("Diese Veranstaltung wurde schon eingereicht. Danke!", 409);
+    spamschutz.verbraucht(b);
     const isD = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? String(v) : null);
     const eventDate = isD(b.event_date);
     let eventEnd = isD(b.event_end_date);
     if (eventEnd && eventDate && eventEnd <= eventDate) eventEnd = null; // ignore end ≤ start
-    const gallery = parseGallery(b.gallery).slice(0, 12).join("\n");
+    const gallery = parseGallery(b.gallery).filter(spamschutz.istBild).slice(0, 12).join("\n");
+    const image = spamschutz.istBild(b.image) && b.image.length <= 4000000 ? b.image : "";
     const row = {
-      name: String(b.name).slice(0, 160),
+      name: String(b.name).trim().slice(0, 160),
       description: String(b.description).slice(0, 800),
       location: String(b.location || "").slice(0, 160),
       type: String(b.type || "").slice(0, 80),
@@ -4465,13 +4494,14 @@ app.post("/veranstaltungen/einreichen", async (req, res, next) => {
         row.event_date,
         row.event_end_date,
         row.website,
-        String(b.image || "").slice(0, 4000000),
-        gallery.slice(0, 20000000),
+        image,
+        gallery,
         row.submitter,
       ]
     );
     // Notify the team of a new submission (non-blocking; skips cleanly if unconfigured).
     notifyNewEvent(row).catch((e) => console.error("event mail", e.message));
+    if (json) return res.json({ ok: true });
     res.redirect("/veranstaltungen?ok=1#einreichen");
   } catch (e) {
     next(e);
@@ -4789,6 +4819,7 @@ app.get("/api/calendar/:id", async (req, res) => {
 // POST /api/book — create a booking through Beds24 (full funnel).
 app.post("/api/book", async (req, res, next) => {
   try {
+    if (spamschutz.zuVieleAnfragen(req, "buchung", 20)) return res.status(429).json({ ok: false, error: spamschutz.ZU_VIELE });
     const b = req.body || {};
     const id = parseInt(b.accId, 10) || 0;
     const row = (await db.query("SELECT * FROM accommodations WHERE id=$1", [id])).rows[0];
@@ -5417,8 +5448,10 @@ app.post("/admin/webdesign", async (req, res, next) => {
 registerTranslationAdmin(); // Funktionsdeklaration weiter unten (gehoistet)
 // Vereins-Termine: jeden Montag die Termin-Seiten der Vereine im Hochmontafon lesen (Admin unter /admin/vereinstermine)
 const vereinstermine = require("./vereinstermine")({ app, db, shell, pendingCount, esc, anthropic: () => atAnthropic() });
+// Öffnungszeiten der Lokale: jeden Montag im Internet nachsehen, Abweichungen als Vorschlag im Admin
+const oeffnungszeiten = require("./oeffnungszeiten")({ db, anthropic: () => atAnthropic(), getSetting: vereinstermine.getSetting, setSetting: vereinstermine.setSetting });
 // Verwaltung über admin.valuero.at (Server-zu-Server, VALUERO_SYNC_TOKEN)
-require("./adminapi")({ app, db, KIND, valuesFor, pimg, parseGallery, dateISO, FEATURE_CATEGORIES, platform, i18n, vereine: vereinstermine, canTranslate: () => atAnthropic() });
+require("./adminapi")({ app, db, KIND, valuesFor, pimg, parseGallery, dateISO, FEATURE_CATEGORIES, platform, i18n, vereine: vereinstermine, zeiten: oeffnungszeiten, canTranslate: () => atAnthropic() });
 
 // ---- 404 + error ----
 app.use(async (req, res) => {
@@ -5652,6 +5685,7 @@ function start() {
       setInterval(syncPartnerListings, 60 * 60 * 1000);
       startAutoTranslate();
       vereinstermine.start();
+      oeffnungszeiten.start();
     })
     .catch((e) => {
       console.error("DB-Init fehlgeschlagen:", e);
@@ -5660,5 +5694,5 @@ function start() {
     });
 }
 if (require.main === module) start();
-module.exports = { app, V, A, db, auth, start, syncPartnerListings };
+module.exports = { app, V, A, db, auth, start, syncPartnerListings, oeffnungszeiten };
 
