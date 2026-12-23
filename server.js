@@ -5448,10 +5448,8 @@ app.post("/admin/webdesign", async (req, res, next) => {
 registerTranslationAdmin(); // Funktionsdeklaration weiter unten (gehoistet)
 // Vereins-Termine: jeden Montag die Termin-Seiten der Vereine im Hochmontafon lesen (Admin unter /admin/vereinstermine)
 const vereinstermine = require("./vereinstermine")({ app, db, shell, pendingCount, esc, anthropic: () => atAnthropic() });
-// Öffnungszeiten der Lokale: jeden Montag im Internet nachsehen, Abweichungen als Vorschlag im Admin
-const oeffnungszeiten = require("./oeffnungszeiten")({ db, anthropic: () => atAnthropic(), getSetting: vereinstermine.getSetting, setSetting: vereinstermine.setSetting });
 // Verwaltung über admin.valuero.at (Server-zu-Server, VALUERO_SYNC_TOKEN)
-require("./adminapi")({ app, db, KIND, valuesFor, pimg, parseGallery, dateISO, FEATURE_CATEGORIES, platform, i18n, vereine: vereinstermine, zeiten: oeffnungszeiten, canTranslate: () => atAnthropic() });
+require("./adminapi")({ app, db, KIND, valuesFor, pimg, parseGallery, dateISO, FEATURE_CATEGORIES, platform, i18n, vereine: vereinstermine, canTranslate: () => atAnthropic() });
 
 // ---- 404 + error ----
 app.use(async (req, res) => {
@@ -5685,7 +5683,6 @@ function start() {
       setInterval(syncPartnerListings, 60 * 60 * 1000);
       startAutoTranslate();
       vereinstermine.start();
-      oeffnungszeiten.start();
     })
     .catch((e) => {
       console.error("DB-Init fehlgeschlagen:", e);
@@ -5694,5 +5691,5 @@ function start() {
     });
 }
 if (require.main === module) start();
-module.exports = { app, V, A, db, auth, start, syncPartnerListings, oeffnungszeiten };
+module.exports = { app, V, A, db, auth, start, syncPartnerListings };
 
